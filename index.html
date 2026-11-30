@@ -705,8 +705,8 @@ function render(){
           <div class="brand" style="white-space:nowrap; font-size:24px;">✦ Ly MD Beauty</div>
           <h2>Đăng nhập quản lý</h2>
           <p class="sub">Spa • Thẩm mỹ • Mỹ phẩm</p>
-          <div class="field"><label>Tài khoản</label><input id="username" autocomplete="username" value="admin"></div>
-          <div class="field"><label>Mật khẩu</label><input id="password" type="password" value="123456"></div>
+          <div class="field"><label>Tài khoản</label><input id="username" autocomplete="off" value="" placeholder="Nhập tên tài khoản..."></div>
+          <div class="field"><label>Mật khẩu</label><input id="password" type="password" autocomplete="current-password" value="" placeholder="Nhập mật khẩu..."></div>
           <button style="width:100%;margin:12px 0" onclick="login()">Đăng nhập</button>
         </div>
       </div>`;
@@ -742,7 +742,7 @@ function render(){
             <div class="muted small">Hệ thống quản lý Spa • Bản demo</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="tag" style="background:#eef6f3;color:#238267;" title="Trạng thái đồng bộ dữ liệu">${esc(sbStatusText)}</span>
+            <span id="sbStatusBadge" class="tag" style="background:#eef6f3;color:#238267;" title="Trạng thái đồng bộ dữ liệu">${esc(sbStatusText)}</span>
             ${sbClient ? `<button class="secondary" style="padding:7px 11px;font-size:12px;" onclick="sbPullAll(true)">🔄 Đồng bộ</button>` : ''}
             <span class="tag">${esc(user.name)} · ${roleName[user.role]}</span> 
             <button class="secondary" onclick="logout()">Đăng xuất</button>
@@ -4568,22 +4568,34 @@ function applyAllCombosToCart() {
   loadItemsToCart(picked, aiLastResult.customer);
 }
 
+let _sbLastUpdated = '';
+
+function sbSetBadge(txt){
+  sbStatusText = txt;
+  const el = $('#sbStatusBadge');
+  if(el) el.textContent = txt;
+}
+
 function sbSchedulePush(){
   if(!sbClient) return;
+  sbSetBadge('⏳ Đang lưu lên Supabase...');
   clearTimeout(_sbSyncTimer);
-  _sbSyncTimer = setTimeout(sbPushAll, 350);
+  _sbSyncTimer = setTimeout(sbPushAll, 300);
 }
 
 async function sbPushAll(){
   if(!sbClient) return;
   try{
+    const nowIso = new Date().toISOString();
     const storePayload = { ...db };
     delete storePayload.users; // users lưu riêng ở bảng spa_users
-    await sbClient.from('spa_store').upsert({
+    const sUp = await sbClient.from('spa_store').upsert({
       id: 'main',
       data: storePayload,
-      updated_at: new Date().toISOString()
+      updated_at: nowIso
     });
+    if(sUp.error) throw new Error(sUp.error.message || 'Lỗi ghi spa_store');
+
     if(Array.isArray(db.users) && db.users.length){
       const userRows = db.users.map(u => ({
         id: Number(u.id),
@@ -4592,13 +4604,16 @@ async function sbPushAll(){
         name: String(u.name),
         role: String(u.role),
         active: u.active !== false,
-        updated_at: new Date().toISOString()
+        updated_at: nowIso
       }));
-      await sbClient.from('spa_users').upsert(userRows);
+      const uUp = await sbClient.from('spa_users').upsert(userRows);
+      if(uUp.error) throw new Error(uUp.error.message || 'Lỗi ghi spa_users');
     }
-    sbStatusText = '☁️ Đã đồng bộ Supabase';
+    _sbLastUpdated = nowIso;
+    sbSetBadge('☁️ Đã đồng bộ Supabase');
   }catch(e){
-    sbStatusText = '⚠️ Lỗi đồng bộ Supabase';
+    console.error('Supabase push error:', e);
+    sbSetBadge('⚠️ Lỗi đẩy Supabase: ' + (e.message || 'Kiểm tra Key/SQL'));
   }
 }
 
@@ -4609,6 +4624,9 @@ async function sbPullAll(showNotice = false){
       sbClient.from('spa_users').select('*').order('id', { ascending: true }),
       sbClient.from('spa_store').select('*').eq('id', 'main').maybeSingle()
     ]);
+    if(uRes.error) throw new Error(uRes.error.message || 'Lỗi đọc spa_users');
+    if(sRes.error) throw new Error(sRes.error.message || 'Lỗi đọc spa_store');
+
     _sbApplyingRemote = true;
     if(uRes.data && uRes.data.length){
       db.users = uRes.data.map(u => ({
@@ -4619,6 +4637,7 @@ async function sbPullAll(showNotice = false){
       await sbPushAll();
     }
     if(sRes.data && sRes.data.data && Object.keys(sRes.data.data).length){
+      _sbLastUpdated = sRes.data.updated_at || '';
       const remoteData = sRes.data.data;
       Object.assign(db, remoteData);
     } else {
@@ -4628,14 +4647,14 @@ async function sbPullAll(showNotice = false){
     if(user){
       user = db.users.find(x => x.id === user.id && x.active) || user;
     }
-    sbStatusText = '☁️ Đã đồng bộ Supabase';
     _sbApplyingRemote = false;
+    sbSetBadge('☁️ Đã đồng bộ Supabase');
     render();
     if(showNotice) alert('Đã đồng bộ dữ liệu mới nhất từ Supabase!');
   }catch(e){
     _sbApplyingRemote = false;
-    sbStatusText = '⚠️ Lỗi kết nối Supabase';
-    render();
+    console.error('Supabase pull error:', e);
+    sbSetBadge('⚠️ Lỗi đọc Supabase: ' + (e.message || 'Kiểm tra Key/SQL'));
   }
 }
 
@@ -4645,6 +4664,21 @@ function sbStartRealtime(){
     .on('postgres_changes', { event: '*', schema: 'public', table: 'spa_store' }, () => sbPullAll(false))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'spa_users' }, () => sbPullAll(false))
     .subscribe();
+
+  // Tự kiểm tra cập nhật mỗi 12 giây (phòng trường hợp mạng chặn WebSocket Realtime)
+  setInterval(async () => {
+    if(!sbClient || _sbApplyingRemote) return;
+    // Không tự làm mới trang khi người dùng đang mở modal hoặc đang gõ trong ô nhập
+    const activeEl = document.activeElement;
+    const isTyping = activeEl && ['INPUT','TEXTAREA','SELECT'].includes(activeEl.tagName);
+    if(isTyping || ($('#modalRoot') && $('#modalRoot').innerHTML.trim() !== '')) return;
+    try{
+      const { data } = await sbClient.from('spa_store').select('updated_at').eq('id', 'main').maybeSingle();
+      if(data && data.updated_at && data.updated_at !== _sbLastUpdated){
+        sbPullAll(false);
+      }
+    }catch{}
+  }, 12000);
 }
 
 try{const uid=Number(sessionStorage.getItem(SESSION));user=db.users.find(x=>x.id===uid&&x.active)||null}catch{}
