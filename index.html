@@ -1610,17 +1610,6 @@ function editService(i, defaultGroup){
   const groupOpts=sGroups.map(g=>`<option value="${esc(g)}" ${(x.group||sGroups[0])===g?'selected':''}>${esc(g)}</option>`).join('');
   modal(i?'Sửa dịch vụ':'Thêm dịch vụ',`<div class="formgrid"><div class="field full"><label>Nhóm dịch vụ</label><select name="group">${groupOpts}</select></div>${f('Tên dịch vụ','name',x.name)}<div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)}" oninput="onMoneyInput(this)" required></div><div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div><div class="field"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div></div>`);
   bindPriceTotal();
-  if (!i) {
-    const pn = $('#prodNameInp'), ps = $('#prodSkuInp'), pc = $('#modalForm')?.elements.namedItem('category');
-    const autoUpdateSku = () => {
-      if (ps && ps.dataset.manual !== '1') {
-        ps.value = genSKU(pn ? pn.value : '', pc ? pc.value : '');
-      }
-    };
-    if (pn) pn.addEventListener('input', autoUpdateSku);
-    if (pc) pc.addEventListener('change', autoUpdateSku);
-  }
-
   submitModal(t=>{const v={group:val(t,'group'),name:val(t,'name'),price:num(t,'price'),discount:num(t,'discount')};if(i)Object.assign(x,v);else db.services.push({id:id(),...v})});
 }
 
@@ -1664,40 +1653,49 @@ function switchProdTab(tabId) {
   });
 }
 
+function genProdSKU(prodName = '', catName = '', ignoreId = null){
+  const clean = s => vnNorm(s).replace(/[^a-z0-9\s]/g, ' ').trim();
+  const catWords = clean(catName || 'SP').split(/\s+/).filter(Boolean);
+  const catPrefix = (catWords.length >= 2 ? catWords.map(w=>w[0]).join('') : (catWords[0]||'SP').slice(0,3)).toUpperCase();
+
+  const words = clean(prodName).split(/\s+/).filter(Boolean);
+  let prefix = catPrefix;
+  let suffix = '';
+  if (words.length >= 1) {
+    const first = words[0].toUpperCase();
+    prefix = first.length <= 4 ? first : first.slice(0, 3);
+    const restWords = words.slice(1);
+    const nums = clean(prodName).match(/\d+/g);
+    const numTail = nums ? nums[0] : '';
+    const letters = restWords.map(w => w.replace(/\d+/g,'')).filter(Boolean).map(w => w[0].toUpperCase()).join('').slice(0, 4);
+    suffix = (letters || first.slice(0, 3)) + numTail;
+  } else {
+    suffix = String(db.products.length + 1).padStart(2, '0');
+  }
+
+  const base = `${prefix}-${suffix}`.toUpperCase();
+  let code = base, seq = 2;
+  while (db.products.some(p => (p.sku||'').toLowerCase() === code.toLowerCase() && p.id !== ignoreId)) {
+    code = `${base}${seq++}`;
+  }
+  return code;
+}
+
+function autoUpdateProdSKU(isNew){
+  if(!isNew) return;
+  const ps = $('#prodSkuInp'), pn = $('#prodNameInp'), pc = $('#modalForm')?.elements.namedItem('category');
+  if(ps && ps.dataset.manual !== '1'){
+    ps.value = genProdSKU(pn ? pn.value : '', pc ? pc.value : '', null);
+  }
+}
+
 function editProduct(i, defaultGroup){
   if(!['owner','manager'].includes(user.role))return;
   const groups = [...(db.productGroups || ['Sữa rửa mặt','Serum','Dưỡng ẩm','Kem chống nắng'])];
   db.products.forEach(p => { if(p.category && !groups.includes(p.category)) groups.push(p.category); });
 
-  const genSKU = (prodName = '', catName = '') => {
-    const clean = s => vnNorm(s).replace(/[^a-z0-9\s]/g, ' ').trim();
-    const catWords = clean(catName || defaultGroup || groups[0] || 'SP').split(/\s+/).filter(Boolean);
-    const catPrefix = (catWords.length >= 2 ? catWords.map(w=>w[0]).join('') : (catWords[0]||'SP').slice(0,3)).toUpperCase();
-
-    const words = clean(prodName).split(/\s+/).filter(Boolean);
-    let prefix = catPrefix;
-    let suffix = '';
-    if (words.length >= 1) {
-      const first = words[0].toUpperCase();
-      prefix = first.length <= 4 ? first : first.slice(0, 3);
-      const restWords = words.slice(1);
-      const nums = clean(prodName).match(/\d+/g);
-      const numTail = nums ? nums[0] : '';
-      const letters = restWords.map(w => w.replace(/\d+/g,'')).filter(Boolean).map(w => w[0].toUpperCase()).join('').slice(0, 4);
-      suffix = (letters || first.slice(0, 3)) + numTail;
-    } else {
-      suffix = String(db.products.length + 1).padStart(2, '0');
-    }
-
-    const base = `${prefix}-${suffix}`.toUpperCase();
-    let code = base, seq = 2;
-    while (db.products.some(p => (p.sku||'').toLowerCase() === code.toLowerCase() && p.id !== i)) {
-      code = `${base}${seq++}`;
-    }
-    return code;
-  };
   const x = db.products.find(z=>z.id===i) || {
-    sku: genSKU('', defaultGroup || groups[0] || 'Serum'), name:'', category: defaultGroup || groups[0] || 'Serum',
+    sku: genProdSKU('', defaultGroup || groups[0] || 'Serum', null), name:'', category: defaultGroup || groups[0] || 'Serum',
     unit:'chai', stock:0, min:5, cost:'', price:'', listedPrice:'', note:'', origin:'', ingredients:'', usage:''
   };
 
@@ -1712,12 +1710,12 @@ function editProduct(i, defaultGroup){
       <div class="formgrid">
         <div class="field">
           <label>Nhóm sản phẩm</label>
-          <select name="category">
+          <select name="category" onchange="autoUpdateProdSKU(${!i})">
             ${groups.map(g => `<option value="${esc(g)}" ${(x.category||'')===g?'selected':''}>${esc(g)}</option>`).join('')}
           </select>
         </div>
         <div class="field"><label>Mã sản phẩm (SKU) <span class="muted small">(tự sinh theo tên hoặc nhập tay)</span></label><input id="prodSkuInp" name="sku" value="${esc(x.sku)}" oninput="this.dataset.manual='1'" placeholder="Để trống sẽ tự sinh"></div>
-        <div class="field full"><label>Tên sản phẩm</label><input id="prodNameInp" name="name" value="${esc(x.name)}" required></div>
+        <div class="field full"><label>Tên sản phẩm</label><input id="prodNameInp" name="name" value="${esc(x.name)}" oninput="autoUpdateProdSKU(${!i})" required></div>
         ${f('Đơn vị','unit',x.unit)}
         <div class="field"><label>Xuất xứ</label><input name="origin" value="${esc(x.origin||'')}" placeholder="VD: Mỹ, Tây Ban Nha, Hàn Quốc..."></div>
         <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${x.price==='?'?'?':esc(fmtMoneyStr(x.price))}" oninput="if(this.value.trim()!=='?')onMoneyInput(this)" placeholder="Để trống nếu chưa có"></div>
@@ -1752,7 +1750,7 @@ function editProduct(i, defaultGroup){
 
     const v = {
       category: val(t,'category'),
-      sku: val(t,'sku').trim() || genSKU(val(t,'name'), val(t,'category')),
+      sku: val(t,'sku').trim() || genProdSKU(val(t,'name'), val(t,'category'), i),
       name: val(t,'name').trim(),
       unit: val(t,'unit').trim(),
       origin: val(t,'origin').trim(),
