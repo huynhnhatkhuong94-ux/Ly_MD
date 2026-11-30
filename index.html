@@ -253,7 +253,7 @@ button:active{transform:scale(0.98)}
 // =====================================================================
 // CẤU HÌNH KẾT NỐI SUPABASE (Dán URL và Anon Key của project vào 2 dòng dưới)
 // =====================================================================
-const SUPABASE_URL = 'https://dxudwpccddeshfialhkk.supabase.co';
+const SUPABASE_URL = 'dxudwpccddeshfialhkk.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Twom0zOxTF0a7sV69f_uag_DidKSoSH';
 
 const KEY='ly_md_beauty_v1', SESSION='ly_md_beauty_session';
@@ -1658,8 +1658,17 @@ function editProduct(i, defaultGroup){
   const groups = [...(db.productGroups || ['Sữa rửa mặt','Serum','Dưỡng ẩm','Kem chống nắng'])];
   db.products.forEach(p => { if(p.category && !groups.includes(p.category)) groups.push(p.category); });
 
+  const genSKU = () => {
+    let n = db.products.length + 1;
+    let code = 'SP-' + String(n).padStart(4, '0');
+    while (db.products.some(p => (p.sku||'').toLowerCase() === code.toLowerCase())) {
+      n++;
+      code = 'SP-' + String(n).padStart(4, '0');
+    }
+    return code;
+  };
   const x = db.products.find(z=>z.id===i) || {
-    sku:'', name:'', category: defaultGroup || groups[0] || 'Serum',
+    sku: genSKU(), name:'', category: defaultGroup || groups[0] || 'Serum',
     unit:'chai', stock:0, min:5, cost:'', price:'', listedPrice:'', note:'', origin:'', ingredients:'', usage:''
   };
 
@@ -1678,14 +1687,14 @@ function editProduct(i, defaultGroup){
             ${groups.map(g => `<option value="${esc(g)}" ${(x.category||'')===g?'selected':''}>${esc(g)}</option>`).join('')}
           </select>
         </div>
-        ${f('Mã sản phẩm (SKU)','sku',x.sku)}
+        <div class="field"><label>Mã sản phẩm (SKU) <span class="muted small">(tự sinh hoặc nhập tay)</span></label><input name="sku" value="${esc(x.sku)}" placeholder="Để trống sẽ tự sinh"></div>
         <div class="field full"><label>Tên sản phẩm</label><input name="name" value="${esc(x.name)}" required></div>
         ${f('Đơn vị','unit',x.unit)}
         <div class="field"><label>Xuất xứ</label><input name="origin" value="${esc(x.origin||'')}" placeholder="VD: Mỹ, Tây Ban Nha, Hàn Quốc..."></div>
         <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${x.price==='?'?'?':esc(fmtMoneyStr(x.price))}" oninput="if(this.value.trim()!=='?')onMoneyInput(this)" placeholder="Để trống nếu chưa có"></div>
         <div class="field"><label>Giá niêm yết (đ)</label><input name="listedPrice" type="text" inputmode="numeric" value="${esc(fmtMoneyStr(x.listedPrice))}" oninput="onMoneyInput(this)"></div>
         <div class="field"><label>Giá nhập (đ)</label><input name="cost" type="text" inputmode="numeric" value="${esc(fmtMoneyStr(x.cost))}" oninput="onMoneyInput(this)"></div>
-        ${f('Tồn kho',x.stock,'number','min="0"')}
+        ${f('Tồn kho','stock',x.stock??0,'number','min="0"')}
         ${f('Cảnh báo dưới số lượng','min',x.min,'number','min="0"')}
         <div class="field full"><label>Ghi chú</label><input name="note" value="${esc(x.note||'')}" placeholder="VD: Giá rẻ, hàng hot..."></div>
       </div>
@@ -1714,7 +1723,7 @@ function editProduct(i, defaultGroup){
 
     const v = {
       category: val(t,'category'),
-      sku: val(t,'sku').trim(),
+      sku: val(t,'sku').trim() || genSKU(),
       name: val(t,'name').trim(),
       unit: val(t,'unit').trim(),
       origin: val(t,'origin').trim(),
