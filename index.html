@@ -508,6 +508,7 @@ if(!Array.isArray(db.staffList)){
   }));
 }
 if(!db.payrollPaid || typeof db.payrollPaid !== 'object') db.payrollPaid = {};
+if(!db.payrollAllowances || typeof db.payrollAllowances !== 'object') db.payrollAllowances = {};
 // Xóa sạch nhóm "Chưa phân nhóm" và mọi dữ liệu liên kết (hóa đơn, gói chờ, lịch hẹn)
 (function purgeUngroupedServices(){
   const ungroupedSvs = db.services.filter(sv => !sv.group || sv.group === 'Chưa phân nhóm');
@@ -692,10 +693,10 @@ const menuItems = {
   sales: { icon: '🛍️', label: 'Bán hàng' },
   calendar: { icon: '📅', label: 'Lịch hẹn & liệu trình' },
   products_services: { icon: '🧴', label: 'Sản phẩm & Dịch vụ' },
-  manuals: { icon: '📚', label: 'Cẩm nang & Phác đồ' },
   finance: { icon: '💰', label: 'Thu chi' },
   payroll: { icon: '💵', label: 'Lương nhân viên' },
   ai_consultant: { icon: '✨', label: 'Trợ lý AI Da & Combo' },
+  manuals: { icon: '📚', label: 'Cẩm nang & Phác đồ' },
   users: { icon: '🔐', label: 'Tài khoản & phân quyền' },
   backup: { icon: '💾', label: 'Sao lưu dữ liệu' }
 };
@@ -4082,9 +4083,18 @@ function calPlan(){
 }
 
 // --- TAB LƯƠNG NHÂN VIÊN (DANH SÁCH NHÂN VIÊN + BẢNG LƯƠNG TỰ ĐỘNG THEO HOA HỒNG BUỔI) ---
+function currentPayrollYM(){
+  const now = new Date();
+  let y = now.getFullYear(), m = now.getMonth() + 1;
+  if(now.getDate() <= 4){
+    m -= 1;
+    if(m < 1){ m = 12; y -= 1; }
+  }
+  return { y, m };
+}
 let payrollTab = 'salary'; // 'staff' | 'salary'
-let payrollYear = new Date().getFullYear();
-let payrollMonth = new Date().getMonth() + 1;
+let payrollYear = currentPayrollYM().y;
+let payrollMonth = currentPayrollYM().m;
 
 function payrollShiftMonth(delta){
   let m = Number(payrollMonth) + delta;
@@ -4096,10 +4106,15 @@ function payrollShiftMonth(delta){
 
 function getAptCommission(a){
   const sid = Number(a.serviceId || 0);
-  const sname = (a.serviceName || '').toLowerCase().trim();
-  const item = (sid && (db.treatments.find(t=>t.id===sid) || db.services.find(s=>s.id===sid)))
-    || db.treatments.find(t=>(t.name||'').toLowerCase().trim()===sname)
-    || db.services.find(s=>(s.name||'').toLowerCase().trim()===sname);
+  const sname = (a.serviceName || '').replace(/\s+/g, ' ').toLowerCase().trim();
+  let item = null;
+  if(sname){
+    item = db.treatments.find(t => (t.name||'').replace(/\s+/g,' ').toLowerCase().trim() === sname)
+      || db.services.find(s => (s.name||'').replace(/\s+/g,' ').toLowerCase().trim() === sname);
+  }
+  if(!item && sid){
+    item = db.treatments.find(t => Number(t.id) === sid) || db.services.find(s => Number(s.id) === sid);
+  }
   return item ? Number(item.commissionPerSession || 0) : 0;
 }
 
@@ -4135,8 +4150,7 @@ function editStaffModal(sid){
       <div class="field full"><label>Họ tên nhân viên / Bác sĩ (khớp tên phân công trên Lịch hẹn)</label><input name="name" value="${esc(x.name)}" placeholder="VD: BS Huy, KTV Lan..." required></div>
       <div class="field"><label>Số điện thoại</label><input name="phone" value="${esc(x.phone||'')}" placeholder="09..."></div>
       <div class="field"><label>Chức vụ</label><input name="roleTitle" value="${esc(x.roleTitle||'KTV')}" placeholder="VD: Bác sĩ, KTV, Thu ngân..."></div>
-      <div class="field"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${fmtMoneyStr(x.baseSalary||0)||'0'}" oninput="onMoneyInput(this)" required></div>
-      <div class="field"><label>Phụ cấp (đ)</label><input name="allowance" type="text" inputmode="numeric" value="${fmtMoneyStr(x.allowance||0)||'0'}" oninput="onMoneyInput(this)" required></div>
+      <div class="field full"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${fmtMoneyStr(x.baseSalary||0)||'0'}" oninput="onMoneyInput(this)" required></div>
       <div class="field full"><label>Trạng thái</label>
         <select name="active">
           <option value="1" ${x.active!==false?'selected':''}>Đang làm việc</option>
@@ -4157,7 +4171,6 @@ function editStaffModal(sid){
       phone: val(t,'phone').trim(),
       roleTitle: val(t,'roleTitle').trim(),
       baseSalary: parseMoney(val(t,'baseSalary')),
-      allowance: parseMoney(val(t,'allowance')),
       active: val(t,'active') === '1'
     };
     if(sid){
@@ -4237,6 +4250,38 @@ function payMonthlySalaryToFinance(totalPayroll){
   payrollPage();
 }
 
+function getStaffMonthAllowance(ymKey, staffObj){
+  if(db.payrollAllowances && db.payrollAllowances[ymKey] && db.payrollAllowances[ymKey][staffObj.id] !== undefined){
+    return Number(db.payrollAllowances[ymKey][staffObj.id] || 0);
+  }
+  return Number(staffObj.allowance || 0);
+}
+
+function setStaffMonthAllowance(ymKey, staffId, el, basePlusComm){
+  onMoneyInput(el);
+  const valNum = parseMoney(el.value);
+  if(!db.payrollAllowances || typeof db.payrollAllowances !== 'object') db.payrollAllowances = {};
+  if(!db.payrollAllowances[ymKey]) db.payrollAllowances[ymKey] = {};
+  db.payrollAllowances[ymKey][staffId] = valNum;
+  save();
+
+  const rowTotalEl = $('#payrollRowTotal_' + staffId);
+  if(rowTotalEl) rowTotalEl.textContent = money(Number(basePlusComm || 0) + valNum);
+
+  let sumAllow = 0, sumGrand = 0;
+  (db.staffList || []).filter(s => s.active !== false).forEach(st => {
+    const allow = getStaffMonthAllowance(ymKey, st);
+    const doneApts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
+    const comm = doneApts.reduce((sum, a) => sum + getAptCommission(a), 0);
+    sumAllow += allow;
+    sumGrand += Number(st.baseSalary || 0) + comm + allow;
+  });
+  if($('#payrollSumAllow')) $('#payrollSumAllow').textContent = money(sumAllow);
+  if($('#payrollSumGrand')) $('#payrollSumGrand').textContent = money(sumGrand);
+  const payBtn = $('#payrollPayBtn');
+  if(payBtn) payBtn.setAttribute('onclick', `payMonthlySalaryToFinance(${sumGrand})`);
+}
+
 function payrollPage(){
   if(!['owner','manager'].includes(user.role)) return;
   const subTabs = [['salary','Bảng lương nhân viên'],['staff','Danh sách nhân viên']];
@@ -4256,14 +4301,13 @@ function payrollPage(){
         <button onclick="editStaffModal()">+ Thêm nhân viên</button>
       </div>
       ${table(
-        ['STT','Họ tên','Số điện thoại','Chức vụ','Lương cơ bản','Phụ cấp','Trạng thái','Thao tác'],
+        ['STT','Họ tên','Số điện thoại','Chức vụ','Lương cơ bản','Trạng thái','Thao tác'],
         list.map((s, idx) => `<tr>
           <td class="muted small">${idx+1}</td>
           <td><b>${esc(s.name)}</b></td>
           <td>${esc(s.phone || '—')}</td>
           <td><span class="tag" style="background:#f0e8e0;color:#5c4638;">${esc(s.roleTitle||'KTV')}</span></td>
           <td>${money(s.baseSalary||0)}</td>
-          <td>${money(s.allowance||0)}</td>
           <td>${s.active!==false?'<span class="good">Đang làm</span>':'<span class="muted">Đã nghỉ</span>'}</td>
           <td style="white-space:nowrap;">
             <button class="secondary" onclick="editStaffModal(${s.id})">Sửa</button>
@@ -4281,8 +4325,9 @@ function payrollPage(){
       const doneApts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
       const comm = doneApts.reduce((sum, a) => sum + getAptCommission(a), 0);
       const base = Number(st.baseSalary || 0);
-      const allow = Number(st.allowance || 0);
-      const total = base + comm + allow;
+      const allow = getStaffMonthAllowance(ymKey, st);
+      const basePlusComm = base + comm;
+      const total = basePlusComm + allow;
       totalBase += base; totalComm += comm; totalAllow += allow; totalGrand += total;
 
       return `<tr>
@@ -4291,8 +4336,10 @@ function payrollPage(){
         <td>${money(base)}</td>
         <td style="text-align:center;"><b>${doneApts.length}</b> buổi</td>
         <td class="good"><b>${money(comm)}</b></td>
-        <td>${money(allow)}</td>
-        <td><b style="color:var(--primary);font-size:14px;">${money(total)}</b></td>
+        <td style="min-width:130px;">
+          <input type="text" inputmode="numeric" value="${fmtMoneyStr(allow)||'0'}" oninput="setStaffMonthAllowance('${ymKey}',${st.id},this,${basePlusComm})" style="padding:6px 9px;font-size:13px;max-width:135px;">
+        </td>
+        <td><b id="payrollRowTotal_${st.id}" style="color:var(--primary);font-size:14px;">${money(total)}</b></td>
         <td style="white-space:nowrap;">
           <button class="secondary" onclick="viewStaffCommissionDetail(${st.id})">👁 Chi tiết buổi</button>
         </td>
@@ -4303,19 +4350,19 @@ function payrollPage(){
       <div class="calnav" style="margin-top:0;">
         <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
         <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span> ${paidInfo?`<span class="tag" style="background:#e4f4e9;color:#238267;margin-left:6px;">✓ Đã chi lương (${money(paidInfo.total)})</span>`:''}</div>
-        <div><button type="button" class="secondary" onclick="payrollYear=new Date().getFullYear();payrollMonth=new Date().getMonth()+1;payrollPage()">Tháng này</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
+        <div><button type="button" class="secondary" onclick="const c=currentPayrollYM();payrollYear=c.y;payrollMonth=c.m;payrollPage()">Kỳ hiện tại</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
       </div>
 
-      ${table(['Nhân viên','Chức vụ','Lương cơ bản','Buổi xong','Hoa hồng','Phụ cấp','Thực lãnh','Chi tiết'], rows)}
+      ${table(['Nhân viên','Chức vụ','Lương cơ bản','Buổi xong','Hoa hồng','Phụ cấp (đ)','Thực lãnh','Chi tiết'], rows)}
 
       <div style="margin-top:14px;padding:14px 16px;background:#faf5ef;border:1px solid #eadfd5;border-radius:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;">
           <span>Lương CB: <b>${money(totalBase)}</b></span>
           <span>Tổng hoa hồng: <b class="good">${money(totalComm)}</b></span>
-          <span>Tổng phụ cấp: <b>${money(totalAllow)}</b></span>
-          <span>Tổng quỹ lương: <b style="color:#c24c50;font-size:15px;">${money(totalGrand)}</b></span>
+          <span>Tổng phụ cấp: <b id="payrollSumAllow">${money(totalAllow)}</b></span>
+          <span>Tổng quỹ lương: <b id="payrollSumGrand" style="color:#c24c50;font-size:15px;">${money(totalGrand)}</b></span>
         </div>
-        <button style="background:var(--green);" onclick="payMonthlySalaryToFinance(${totalGrand})">💸 Chi lương sang Thu chi</button>
+        <button id="payrollPayBtn" style="background:var(--green);" onclick="payMonthlySalaryToFinance(${totalGrand})">💸 Chi lương sang Thu chi</button>
       </div>`;
   }
 
