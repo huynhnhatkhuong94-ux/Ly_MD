@@ -582,7 +582,7 @@ if(db && db.permissions){
 // Thông tin cửa hàng cho phiếu in
 if(!db.shopInfo) db.shopInfo={name:'LYMD BEAUTY',address:'196 Quốc lộ 20, Đức Trọng, Lâm Đồng',phone:'0785495495',website:''};
 // Mã khách KH-xxxxx và năm sinh (NS) cho dữ liệu cũ
-db.customers.forEach(c=>{ if(!c.code) c.code='KH-'+String(c.id).padStart(5,'0'); if(c.birthYear===undefined) c.birthYear=''; });
+db.customers.forEach(c=>{ if(!c.code) c.code='KH-'+String(c.id).padStart(5,'0'); if(c.birthYear===undefined) c.birthYear=''; if(c.prepaidBalance===undefined) c.prepaidBalance=0; });
 // Chuẩn hóa dữ liệu tiền cho hóa đơn cũ
 db.sales.forEach(s=>{
   if(s.paid===undefined) s.paid=s.total||0;
@@ -1982,7 +1982,7 @@ function customers(){
       <td>${esc(x.phone || '—')}</td>
       <td>${x.birthYear?esc(x.birthYear):'—'}</td>
       <td class="${debt>0?'st-debt':'muted'}">${money(debt)}</td>
-      <td class="small">${esc(x.note || '—')}</td>
+      <td class="${Number(x.prepaidBalance||0)>0?'good':'muted'}"><b>${money(x.prepaidBalance||0)}</b></td>
       <td>${visitBadge}</td>
       <td style="white-space:nowrap;" onclick="event.stopPropagation()">
         <button class="secondary" onclick="editCustomer(${x.id})">Sửa</button>
@@ -2009,7 +2009,7 @@ function customers(){
         <button onclick="editCustomer()">+ Thêm khách hàng</button>
       </div>
       <p class="hint" style="margin-top:-5px; margin-bottom:12px;">💡 <b>Mẹo:</b> Nhấp đúp vào dòng khách hàng bất kỳ để xem lịch sử mua hàng / chốt liệu trình và chỉnh sửa thông tin.</p>
-      ${table(['Mã KH','Họ tên','Điện thoại','NS sinh','Còn nợ','Ghi chú','Lần ghé / Mua hàng','Thao tác'], rows)}
+      ${table(['Mã KH','Họ tên','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows)}
     </div>`;
 
   if (hadFocus) {
@@ -2018,13 +2018,86 @@ function customers(){
   }
 }
 
-function renderPkgProgressCard(pkg){
+function refundPackageModal(pkgId, custId){
+  const pkg = (db.purchasedPackages || []).find(p => Number(p.id) === Number(pkgId));
+  const cust = db.customers.find(c => Number(c.id) === Number(custId))
+    || db.customers.find(c => (c.name||'').toLowerCase().trim() === (pkg?.customerName||'').toLowerCase().trim());
+  if(!pkg) return;
+
+  const total = Math.max(Number(pkg.totalSessions || 1), 1);
+  const doneCount = (db.appointments || []).filter(a => a.status === 'done' && Number(a.packageId) === Number(pkg.id)).length;
+
+  modal('Hoàn tiền gói liệu trình / dịch vụ', `
+    <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;">
+      <div>Khách hàng: <b>${esc(cust ? cust.name : pkg.customerName)}</b></div>
+      <div>Gói: <b>${esc(pkg.itemName)}</b> · Đã hoàn thành: <b>${doneCount}/${total} buổi</b></div>
+    </div>
+    <div class="field">
+      <label>Số tiền hoàn (đ)</label>
+      <input name="refundAmount" type="text" inputmode="numeric" value="" oninput="onMoneyInput(this)" placeholder="Nhập số tiền hoàn lại cho khách..." required autofocus>
+    </div>
+    <div class="field">
+      <label>Phương thức hoàn tiền</label>
+      <select name="refundMethod" required>
+        <option value="Chuyển vào thẻ trả trước">Chuyển vào thẻ trả trước (cộng vào số dư thẻ của khách)</option>
+        <option value="Hoàn tiền mặt">Hoàn tiền mặt (ghi phiếu chi Thu chi)</option>
+        <option value="Chuyển khoản">Chuyển khoản (ghi phiếu chi Thu chi)</option>
+      </select>
+    </div>
+    <p class="hint" style="margin-top:8px;">⚠️ Lưu ý: Sau khi xác nhận, toàn bộ các buổi chưa sắp lịch sẽ chuyển thành <b>Đã hoàn tiền</b>, các buổi đã đặt chưa làm sẽ tự hủy và xóa khỏi khung <b>Chờ sắp lịch</b>.</p>
+  `, 'Xác nhận hoàn tiền');
+
+  submitModal(t => {
+    const amt = parseMoney(val(t, 'refundAmount'));
+    const method = val(t, 'refundMethod');
+    if(!(amt > 0)) throw Error('Số tiền hoàn phải lớn hơn 0');
+
+    pkg.refunded = true;
+    pkg.refundAmount = amt;
+    pkg.refundMethod = method;
+    pkg.refundAt = today();
+
+    // Hủy toàn bộ các buổi đã đặt nhưng chưa hoàn thành của gói này
+    (db.appointments || []).forEach(a => {
+      if(Number(a.packageId) === Number(pkg.id) && a.status === 'booked'){
+        a.status = 'cancel';
+      }
+    });
+
+    if(method === 'Chuyển vào thẻ trả trước'){
+      if(cust){
+        cust.prepaidBalance = Number(cust.prepaidBalance || 0) + amt;
+      }
+    } else {
+      db.expenses.push({
+        id: id(),
+        at: today(),
+        type: 'expense',
+        category: 'Hoàn tiền khách hàng',
+        method: method === 'Hoàn tiền mặt' ? 'Tiền mặt' : 'Chuyển khoản',
+        note: `Hoàn tiền gói "${pkg.itemName}" — ${cust ? cust.name : pkg.customerName}`,
+        amount: amt,
+        by: user.name
+      });
+    }
+  });
+
+  // Override sau khi submitModal đóng modal -> mở lại chi tiết khách hàng để thấy kết quả ngay
+  const prevSubmit = $('#modalForm').onsubmit;
+  $('#modalForm').onsubmit = e => {
+    prevSubmit(e);
+    if(!$('#modalRoot').innerHTML && cust) editCustomer(cust.id);
+  };
+}
+
+function renderPkgProgressCard(pkg, custId){
   const total = Math.max(Number(pkg.totalSessions || 1), 1);
   const apts = (db.appointments || [])
     .filter(a => a.status !== 'cancel' && Number(a.packageId) === Number(pkg.id))
     .sort((a,b) => Number(a.session||1) - Number(b.session||1));
   const doneCount = apts.filter(a => a.status === 'done').length;
   const pct = Math.min(Math.round((doneCount / total) * 100), 100);
+  const isRefunded = !!pkg.refunded;
 
   let sessionRows = '';
   for (let sNum = 1; sNum <= total; sNum++) {
@@ -2032,6 +2105,8 @@ function renderPkgProgressCard(pkg){
     if (matched && matched.status === 'done') {
       const doneDateStr = matched.doneAt ? date(matched.doneAt) : fmtDateVN(matched.date);
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#1b5e4a;">✅ <b>Buổi ${sNum}/${total}:</b> Hoàn thành ngày <b>${doneDateStr}</b>${matched.staff ? ' · ' + esc(matched.staff) : ''}</div>`;
+    } else if (isRefunded) {
+      sessionRows += `<div style="font-size:12px; padding:3px 0; color:#c24c50;">↩️ <b>Buổi ${sNum}/${total}:</b> Đã hoàn tiền</div>`;
     } else if (matched) {
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#5c4638;">📅 <b>Buổi ${sNum}/${total}:</b> Đã đặt lịch ${fmtDateVN(matched.date)} lúc ${fmtTimeVN(matched.time)}${matched.staff ? ' · ' + esc(matched.staff) : ''}</div>`;
     } else {
@@ -2039,20 +2114,24 @@ function renderPkgProgressCard(pkg){
     }
   }
 
+  const canRefund = !isRefunded && doneCount < total;
+
   return `
-    <div style="background:#f9fcf9; border:1px solid #d5e8dc; border-radius:9px; padding:10px; margin-bottom:8px;">
+    <div style="background:${isRefunded?'#fff8f8':'#f9fcf9'}; border:1px solid ${isRefunded?'#f0d5d5':'#d5e8dc'}; border-radius:9px; padding:10px; margin-bottom:8px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <b>${esc(pkg.itemName)}</b>
         <span class="small muted">Chốt ngày: ${fmtDateVN(pkg.purchasedAt)}</span>
       </div>
       <div style="margin:7px 0 4px; display:flex; justify-content:space-between; font-size:12px;">
         <span>Tiến độ: <b>${doneCount}/${total} buổi đã làm</b></span>
-        <b style="color:var(--green);">${pct}%</b>
+        <b style="color:${isRefunded?'#c24c50':'var(--green)'};">${isRefunded?'Đã hoàn tiền':pct+'%'}</b>
       </div>
       <div style="height:8px; background:#e5ece7; border-radius:99px; overflow:hidden; margin-bottom:8px;">
-        <div style="width:${pct}%; height:100%; background:var(--green); border-radius:99px;"></div>
+        <div style="width:${pct}%; height:100%; background:${isRefunded?'#c24c50':'var(--green)'}; border-radius:99px;"></div>
       </div>
       ${sessionRows}
+      ${isRefunded ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e7caca;font-size:12px;color:#c24c50;"><b>Đã hoàn ${money(pkg.refundAmount||0)}</b> · ${esc(pkg.refundMethod||'')} (${date(pkg.refundAt)})</div>` : ''}
+      ${canRefund ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="danger" style="padding:5px 12px;font-size:12px;" onclick="refundPackageModal(${pkg.id}, ${custId||'null'})">↩️ Hoàn tiền</button></div>` : ''}
     </div>`;
 }
 
@@ -2115,7 +2194,7 @@ function editCustomer(i){
         </div>`;
 
       const rightProgress = pkgsForSale.length
-        ? pkgsForSale.map(renderPkgProgressCard).join('')
+        ? pkgsForSale.map(p => renderPkgProgressCard(p, x.id)).join('')
         : '<div></div>';
 
       pairsHtml += `<div class="cust-history-pair">${saleCard}${rightProgress}</div>`;
@@ -2138,7 +2217,7 @@ function editCustomer(i){
     extraRightHtml += `<div class="cust-history-pair" style="margin-top:12px;">
       <div class="muted small" style="padding:10px; border:1px dashed #eadfd5; border-radius:9px;">Gói / Lịch hẹn tạo trực tiếp trên Lịch (không qua hóa đơn)</div>
       <div>
-        ${extraPkgs.map(renderPkgProgressCard).join('')}
+        ${extraPkgs.map(p => renderPkgProgressCard(p, x.id)).join('')}
         ${otherApts.length ? `
           <div style="background:#faf6f0; border:1px solid #eadfd5; border-radius:9px; padding:10px;">
             <div style="font-weight:bold; margin-bottom:6px; font-size:13px;">Lịch hẹn đặt trực tiếp (${otherApts.length})</div>
@@ -2162,6 +2241,7 @@ function editCustomer(i){
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value="${esc(x.birthYear||'')}"></div>
         <div class="field"><label>Ghi chú</label><input name="note" value="${esc(x.note)}"></div>
         <div class="field"><label>Công nợ hiện tại</label><input value="${money(customerDebt(x.name))}" disabled></div>
+        <div class="field"><label>Thẻ trả trước hiện tại</label><input value="${money(x.prepaidBalance||0)}" style="font-weight:700;color:${Number(x.prepaidBalance||0)>0?'var(--green)':'inherit'};" disabled></div>
       </div>
       <div style="grid-column: 2 / -1;">
         <div class="cust-history-pair" style="margin-bottom:10px;">
@@ -2620,6 +2700,15 @@ function sales(){
             </div>
             <div class="field"><label>Khách trả ngay (đ)</label><input id="salePaid" type="text" inputmode="numeric" value="0" oninput="onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()"></div>
           </div>
+          <div id="salePrepaidBox" style="display:none;margin-top:8px;padding:8px 10px;background:#eef8f3;border:1px solid #bfe3d1;border-radius:9px;">
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;cursor:pointer;margin:0;">
+              <span style="display:flex;align-items:center;gap:7px;">
+                <input type="checkbox" id="usePrepaidChk" style="width:auto;" onchange="$('#salePaid')&&delete $('#salePaid').dataset.touched;refreshSaleTotals()">
+                <span>💳 Trừ từ thẻ trả trước (<b id="prepaidAvailTxt">0 đ</b>)</span>
+              </span>
+              <b id="prepaidUsedTxt" class="good">0 đ</b>
+            </label>
+          </div>
           <div class="money-row total"><span>Còn lại (công nợ)</span><b id="sumDebt" class="st-paid">0 đ</b></div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;user-select:none;">
             <input type="checkbox" id="autoPrintChk" style="width:auto;" ${localStorage.getItem('ly_md_auto_print')==='1'?'checked':''} onchange="localStorage.setItem('ly_md_auto_print', this.checked?'1':'0')">
@@ -2647,22 +2736,54 @@ function sales(){
   saleDebtHint();
 }
 
+function currentSaleCustomerObj(){
+  const raw = ($('#saleCustomer')?.value || saleCustomerValue || '').trim();
+  if(!raw || raw==='Khách lẻ') return null;
+  return db.customers.find(c => (c.name||'').toLowerCase().trim() === raw.toLowerCase())
+    || db.customers.find(c => c.phone && c.phone.trim() === raw)
+    || null;
+}
+
 function saleDebtHint(){
   const inp=$('#saleCustomer'); if(!inp)return;
   const hint=$('#saleDebtHint'); if(!hint)return;
-  const name=(inp.value||'').trim(); if(!name||name==='Khách lẻ'){hint.textContent='';return;}
-  const d=customerDebt(name);
-  hint.innerHTML = d>0 ? `<span class="st-debt">Khách còn nợ ${money(d)} từ các hóa đơn trước.</span>` : '';
+  const name=(inp.value||'').trim();
+  const cust = currentSaleCustomerObj();
+  if(!name||name==='Khách lẻ'){
+    hint.textContent='';
+    refreshSaleTotals();
+    return;
+  }
+  const d = customerDebt(cust ? cust.name : name);
+  const pp = cust ? Number(cust.prepaidBalance || 0) : 0;
+  const parts = [];
+  if(d > 0) parts.push(`<span class="st-debt">Khách còn nợ ${money(d)}</span>`);
+  if(pp > 0) parts.push(`<span class="good">💳 Thẻ trả trước: <b>${money(pp)}</b></span>`);
+  hint.innerHTML = parts.join(' · ');
+  refreshSaleTotals();
 }
 
 function refreshSaleTotals(){
   const sub=cartSubtotal(), disc=invoiceDiscountAmt(), total=Math.max(sub-disc,0);
+  const cust = currentSaleCustomerObj();
+  const prepaidAvail = cust ? Number(cust.prepaidBalance || 0) : 0;
+  const ppBox = $('#salePrepaidBox');
+  const ppChk = $('#usePrepaidChk');
+  if(ppBox){
+    ppBox.style.display = prepaidAvail > 0 ? 'block' : 'none';
+    if(prepaidAvail <= 0 && ppChk) ppChk.checked = false;
+  }
+  const prepaidUsed = (ppChk && ppChk.checked && prepaidAvail > 0) ? Math.min(total, prepaidAvail) : 0;
+  const afterPrepaid = Math.max(total - prepaidUsed, 0);
+
   const paidEl=$('#salePaid');
-  if(paidEl && paidEl.dataset.touched!=='1'){ paidEl.value=fmtMoneyStr(total)||'0'; }
+  if(paidEl && paidEl.dataset.touched!=='1'){ paidEl.value=fmtMoneyStr(afterPrepaid)||'0'; }
   const paid=parseMoney(paidEl?paidEl.value:0)||0;
-  const debt=Math.max(total-paid,0);
+  const debt=Math.max(afterPrepaid-paid,0);
   const set=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
   set('#sumSubtotal',money(sub)); set('#sumDisc','-'+money(disc)); set('#sumTotal',money(total));
+  set('#prepaidAvailTxt', money(prepaidAvail));
+  set('#prepaidUsedTxt', prepaidUsed > 0 ? '-' + money(prepaidUsed) : '0 đ');
   const dEl=$('#sumDebt'); if(dEl){dEl.textContent=money(debt); dEl.className=debt>0?'st-debt':'st-paid';}
   const btn=$('#checkoutBtn'); if(btn) btn.disabled=!cart.length;
 }
@@ -2802,10 +2923,20 @@ function checkout(){
   const discountAmt = invoiceDiscountAmt();
   const total = Math.max(subtotal - discountAmt, 0);
   const payMethod = $('#salePayMethod')?.value || 'Tiền mặt';
-  let paid = parseMoney($('#salePaid')?.value);
-  if (isNaN(paid) || paid < 0) paid = 0;
-  paid = Math.min(paid, total);
+  const ppChk = $('#usePrepaidChk');
+  const custObj = found || null;
+  const prepaidAvail = custObj ? Number(custObj.prepaidBalance || 0) : 0;
+  const prepaidUsed = (ppChk && ppChk.checked && prepaidAvail > 0) ? Math.min(total, prepaidAvail) : 0;
+  const afterPrepaid = Math.max(total - prepaidUsed, 0);
+
+  let paidCash = parseMoney($('#salePaid')?.value);
+  if (isNaN(paidCash) || paidCash < 0) paidCash = 0;
+  paidCash = Math.min(paidCash, afterPrepaid);
+  const paid = prepaidUsed + paidCash;
   const debt = Math.max(total - paid, 0);
+  if (prepaidUsed > 0 && custObj) {
+    custObj.prepaidBalance = Math.max(Number(custObj.prepaidBalance || 0) - prepaidUsed, 0);
+  }
 
   const items = cart.map(x=>({ type:x.type, id:x.id, name:x.name, price:Number(x.price||0), cost:Number(x.cost||0), qty:Number(x.qty||0), discount:Number(x.discount||0), lineTotal:cartLineTotal(x), sessions:Number(x.sessions||1) }));
   for(const x of items){
@@ -2820,7 +2951,7 @@ function checkout(){
 
   const sid = id();
   const sale={ id:sid, code:'DH-'+String(sid).padStart(4,'0'), at:today(), customer, customerId, items,
-    subtotal, discountType:discType, discountValue:discValue, discountAmt, total, paid, debt, payMethod,
+    subtotal, discountType:discType, discountValue:discValue, discountAmt, total, prepaidUsed, paidCash, paid, debt, payMethod,
     status: debt>0 ? (paid>0?'partial':'debt') : 'paid',
     cost: items.reduce((s,x)=>s+x.cost*x.qty,0), by:user.name };
   db.sales.push(sale);
@@ -2903,7 +3034,8 @@ function receiptHTML(s){
       ${discRow}
       <div class="money-row"><span>VAT</span><b>+0% · 0 đ</b></div>
       <div class="money-row total"><span>Tổng cộng</span><b>${money(s.total)}</b></div>
-      <div class="money-row"><span>Phương thức: ${esc(s.payMethod||'Tiền mặt')}</span><b>Thanh toán ${money(s.paid||0)}</b></div>
+      ${Number(s.prepaidUsed||0)>0 ? `<div class="money-row"><span>Trừ thẻ trả trước</span><b>-${money(s.prepaidUsed)}</b></div>` : ''}
+      <div class="money-row"><span>Phương thức: ${esc(s.payMethod||'Tiền mặt')}</span><b>Thanh toán ${money(s.prepaidUsed ? (s.paidCash||0) : (s.paid||0))}</b></div>
       <div class="money-row total"><span>Còn lại</span><b>${money(s.debt||0)}</b></div>
     </div>
     <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân</div></div>
@@ -3000,6 +3132,7 @@ const EXPENSE_CATEGORIES = [
   'Bảo trì / Sửa chữa',
   'Thu công nợ',
   'Thu khác',
+  'Hoàn tiền khách hàng',
   'Chi phí khác'
 ];
 
@@ -3464,7 +3597,7 @@ function unscheduledPackages(){
     const phone = cust ? (cust.phone || '') : '';
     return { ...pkg, scheduled, remaining, total, phone };
   })
-  .filter(p=>p.remaining > 0)
+  .filter(p=>!p.refunded && p.remaining > 0)
   .filter(p=>!q || (p.customerName||'').toLowerCase().includes(q) || (p.phone||'').toLowerCase().includes(q))
   .sort((a,b)=>{
     const dCmp = String(b.purchasedAt||'').localeCompare(String(a.purchasedAt||''));
@@ -3970,22 +4103,25 @@ function getAptCommission(a){
   return item ? Number(item.commissionPerSession || 0) : 0;
 }
 
+function payrollDateRange(y, m){
+  const ny = Number(m) === 12 ? Number(y) + 1 : Number(y);
+  const nm = Number(m) === 12 ? 1 : Number(m) + 1;
+  const start = `${y}-${String(m).padStart(2,'0')}-05`;
+  const end = `${ny}-${String(nm).padStart(2,'0')}-04`;
+  return { start, end, label: `05/${String(m).padStart(2,'0')}/${y} – 04/${String(nm).padStart(2,'0')}/${ny}` };
+}
+
 function staffDoneAptsInMonth(staffName, y, m){
   const target = (staffName || '').toLowerCase().trim();
   if(!target) return [];
+  const range = payrollDateRange(y, m);
   return (db.appointments || []).filter(a => {
     if(a.status !== 'done') return false;
     if((a.staff || '').toLowerCase().trim() !== target) return false;
     const dStr = a.doneAt || a.date;
     if(!dStr) return false;
-    let ay, am;
-    if(String(dStr).length === 10 && String(dStr).includes('-')){
-      ay = Number(dStr.slice(0,4)); am = Number(dStr.slice(5,7));
-    } else {
-      const dt = new Date(dStr);
-      ay = dt.getFullYear(); am = dt.getMonth() + 1;
-    }
-    return ay === Number(y) && am === Number(m);
+    const doneIso = (String(dStr).length === 10 && String(dStr).includes('-')) ? dStr : isoLocal(new Date(dStr));
+    return doneIso >= range.start && doneIso <= range.end;
   });
 }
 
@@ -4082,13 +4218,16 @@ function payMonthlySalaryToFinance(totalPayroll){
   } else {
     if(!confirm(`Xác nhận chi tổng quỹ lương Tháng ${payrollMonth}/${payrollYear} là ${money(totalPayroll)} sang tab Thu chi?`)) return;
   }
+  const lastDayOfMonth = new Date(Number(payrollYear), Number(payrollMonth), 0);
+  const expenseAt = new Date(isoLocal(lastDayOfMonth) + 'T18:00:00').toISOString();
+  const pRange = payrollDateRange(payrollYear, payrollMonth);
   db.expenses.push({
     id: id(),
-    at: today(),
+    at: expenseAt,
     type: 'expense',
     category: 'Lương & Hoa hồng NV',
     method: 'Chuyển khoản',
-    note: `Chi lương nhân viên Tháng ${payrollMonth}/${payrollYear}`,
+    note: `Chi lương nhân viên Tháng ${payrollMonth}/${payrollYear} (Kỳ ${pRange.label})`,
     amount: totalPayroll,
     by: user.name
   });
@@ -4163,7 +4302,7 @@ function payrollPage(){
     bodyHtml = `
       <div class="calnav" style="margin-top:0;">
         <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
-        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} ${paidInfo?`<span class="tag" style="background:#e4f4e9;color:#238267;margin-left:6px;">✓ Đã chi lương (${money(paidInfo.total)})</span>`:''}</div>
+        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span> ${paidInfo?`<span class="tag" style="background:#e4f4e9;color:#238267;margin-left:6px;">✓ Đã chi lương (${money(paidInfo.total)})</span>`:''}</div>
         <div><button type="button" class="secondary" onclick="payrollYear=new Date().getFullYear();payrollMonth=new Date().getMonth()+1;payrollPage()">Tháng này</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
       </div>
 
