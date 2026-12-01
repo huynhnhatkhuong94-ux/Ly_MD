@@ -1985,7 +1985,7 @@ function customers(){
     if (!matchText) return false;
     const debt = customerDebt(x.name);
     if (customerDebtFilter === 'debt') return debt > 0;
-    if (customerDebtFilter === 'clear') return debt === 0;
+    if (customerDebtFilter === 'prepaid') return Number(x.prepaidBalance || 0) > 0;
     return true;
   }).sort((a, b) => codeNum(b) - codeNum(a));
 
@@ -2025,9 +2025,9 @@ function customers(){
         <div style="display:flex; gap:8px; flex:1; min-width:260px; max-width:540px; flex-wrap:wrap;">
           <input id="customerSearchInput" style="flex:1; min-width:180px;" placeholder="🔍 Tìm theo tên, mã KH hoặc SĐT..." value="${esc(customerFilterKeyword)}" oninput="customerFilterKeyword=this.value; customers()">
           <select style="width:auto; min-width:165px;" onchange="customerDebtFilter=this.value; customers()">
-            <option value="all" ${customerDebtFilter==='all'?'selected':''}>💳 Công nợ: Tất cả</option>
-            <option value="debt" ${customerDebtFilter==='debt'?'selected':''}>⚠️ Đang còn nợ</option>
-            <option value="clear" ${customerDebtFilter==='clear'?'selected':''}>✅ Không nợ</option>
+            <option value="all" ${customerDebtFilter==='all'?'selected':''}>Tất cả</option>
+            <option value="debt" ${customerDebtFilter==='debt'?'selected':''}>Đang nợ</option>
+            <option value="prepaid" ${customerDebtFilter==='prepaid'?'selected':''}>Có thẻ trả trước</option>
           </select>
         </div>
         <button onclick="editCustomer()">+ Thêm khách hàng</button>
@@ -3625,6 +3625,58 @@ function calPassFilter(a){
   return true;
 }
 
+function calSameGroupApts(ref){
+  if(!ref) return [];
+  if(ref.packageId){
+    return (db.appointments || []).filter(x => x.status !== 'cancel' && Number(x.packageId) === Number(ref.packageId));
+  }
+  const sname = (ref.serviceName || '').toLowerCase().trim();
+  const tot = Number(ref.total || 1);
+  if(tot <= 1) return [ref];
+  return (db.appointments || []).filter(x =>
+    x.status !== 'cancel' &&
+    !x.packageId &&
+    Number(x.customerId) === Number(ref.customerId) &&
+    (x.serviceName || '').toLowerCase().trim() === sname &&
+    Number(x.total || 1) === tot
+  );
+}
+
+function calCheckChronoOrder(candidate, ignoreId){
+  if(!candidate || candidate.status === 'cancel') return '';
+  const peers = calSameGroupApts(candidate).filter(x => Number(x.id) !== Number(ignoreId));
+  const candKey = `${candidate.date || ''} ${candidate.time || '08:00'}`;
+  if(candidate.status === 'booked'){
+    const laterDone = peers.find(x => x.status === 'done' && candKey < `${x.date || ''} ${x.time || '08:00'}`);
+    if(laterDone){
+      return `Không hợp lệ: Buổi này (${fmtTimeVN(candidate.time)} ${fmtDateVN(candidate.date)}) đang sớm hơn buổi đã hoàn thành (${fmtTimeVN(laterDone.time)} ${fmtDateVN(laterDone.date)}).`;
+    }
+  }
+  if(candidate.status === 'done'){
+    const earlierBooked = peers.find(x => x.status === 'booked' && candKey > `${x.date || ''} ${x.time || '08:00'}`);
+    if(earlierBooked){
+      return `Không hợp lệ: Buổi hoàn thành (${fmtTimeVN(candidate.time)} ${fmtDateVN(candidate.date)}) không thể xếp sau buổi chưa làm (${fmtTimeVN(earlierBooked.time)} ${fmtDateVN(earlierBooked.date)}).`;
+    }
+  }
+  return '';
+}
+
+function calReindexGroup(ref){
+  if(!ref) return;
+  const peers = calSameGroupApts(ref);
+  if(peers.length <= 1){
+    if(peers.length === 1 && Number(ref.total || 1) > 1) peers[0].session = 1;
+    return;
+  }
+  peers.sort((a, b) => {
+    const ka = `${a.date || ''} ${a.time || '08:00'}`;
+    const kb = `${b.date || ''} ${b.time || '08:00'}`;
+    if(ka !== kb) return ka.localeCompare(kb);
+    return Number(a.id || 0) - Number(b.id || 0);
+  });
+  peers.forEach((p, idx) => { p.session = idx + 1; });
+}
+
 function calStaffConflict(a, ignoreId){
   if(!a.staff || a.status==='cancel') return '';
   const hit = db.appointments.find(x =>
@@ -3901,11 +3953,14 @@ function calDrop(e, targetDate, targetTime){
   if(!a) return;
   const nextTime = targetTime || a.time || '08:00';
   const next = {...a, date:targetDate, time:nextTime};
+  const orderErr = calCheckChronoOrder(next, a.id);
+  if(orderErr) return alert('⚠️ ' + orderErr);
   const warn = calStaffConflict(next, a.id);
   if(warn && !confirm('⚠️ Cảnh báo trùng giờ:\n' + warn + '\n\nBạn vẫn muốn dời lịch vào giờ này?')) return;
 
   a.date = targetDate;
   a.time = nextTime;
+  calReindexGroup(a);
   save();
   calendarPage();
 }
@@ -4022,11 +4077,15 @@ function calModal(a){
       </div>
       <div class="field">
         <label>Trạng thái</label>
-        <select id="calStatus">
+        <select id="calStatus" onchange="const w=$('#calDoneDateWrap'), d=$('#calDoneDate'); if(w)w.style.display=this.value==='done'?'block':'none'; if(this.value==='done'&&d&&!d.value)d.value=isoLocal(new Date());">
           <option value="booked" ${a.status==='booked'?'selected':''}>Đã đặt (Màu riêng của khách)</option>
           <option value="done" ${a.status==='done'?'selected':''}>Hoàn thành (Màu xanh lá)</option>
           <option value="cancel" ${a.status==='cancel'?'selected':''}>Hủy</option>
         </select>
+      </div>
+      <div class="field" id="calDoneDateWrap" style="display:${a.status==='done'?'block':'none'};">
+        <label>Ngày hoàn thành (để đối chiếu lịch sử)</label>
+        <input id="calDoneDate" type="date" value="${a.doneAt ? isoLocal(new Date(a.doneAt)) : (a.status==='done' ? (a.date||isoLocal(new Date())) : '')}">
       </div>
       <div class="field"><label>Buổi số</label><input id="calSession" type="number" min="1" value="${a.session||1}" required></div>
       <div class="field"><label>Tổng số buổi</label><input id="calTotal" type="number" min="1" value="${a.total||1}" required></div>
@@ -4046,19 +4105,30 @@ function calModal(a){
       throw Error('Vui lòng kiểm tra tên khách, liệu trình/dịch vụ, ngày giờ và số buổi.');
     }
     calPrepareCustomer(a2);
+    const orderErr = calCheckChronoOrder(a2, editAppointment);
+    if(orderErr) throw Error('⚠️ ' + orderErr);
     const warn=calStaffConflict(a2, editAppointment);
     if(warn && !confirm('⚠️ Cảnh báo trùng giờ:\n'+warn+'\n\nBạn vẫn muốn lưu lịch này?')){
       throw Error('Đã hủy lưu để chọn lại giờ.');
     }
+    const doneDateInp = $('#calDoneDate')?.value;
+    if(a2.status==='done'){
+      const dStr = doneDateInp || isoLocal(new Date());
+      const tStr = new Date().toTimeString().slice(0,8);
+      a2.doneAt = new Date(dStr + 'T' + tStr).toISOString();
+    } else {
+      a2.doneAt = null;
+    }
+    let savedRef = null;
     if(editAppointment){
       const target=db.appointments.find(x=>x.id===editAppointment);
-      if(a2.status==='done' && !target.doneAt) a2.doneAt=today();
-      if(a2.status!=='done') a2.doneAt=null;
       Object.assign(target, a2);
+      savedRef = target;
     }else{
-      if(a2.status==='done') a2.doneAt=today();
-      db.appointments.push({...a2, id:id()});
+      savedRef = {...a2, id:id()};
+      db.appointments.push(savedRef);
     }
+    calReindexGroup(savedRef);
   });
 }
 
@@ -4104,6 +4174,7 @@ function calRemove(){
   }
   if(!confirm('Xóa lịch hẹn này khỏi hệ thống?')) return;
   db.appointments=db.appointments.filter(a=>a.id!==editAppointment);
+  if(target) calReindexGroup(target);
   save(); closeModal(); calendarPage();
 }
 function calMarkDone(aptId){
@@ -4136,6 +4207,7 @@ function calPlan(){
     db.appointments.push({...a, date:isoLocal(d), session:n, status:'booked', id:id()});
     created++;
   }
+  calReindexGroup(a);
   save(); closeModal(); calendarPage();
   alert(`Đã tự động tạo ${created} buổi hẹn vào lịch.`);
 }
