@@ -498,6 +498,16 @@ if(db.products && (db.products.length <= 3 || !db.products.some(p => 'listedPric
   try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}
 }
 if(!Array.isArray(db.treatments)) db.treatments=[];
+if(!Array.isArray(db.staffList)){
+  const staffNames = new Set(['BS Ly', 'BS Huy']);
+  (db.appointments||[]).forEach(a => { if(a.staff && a.staff.trim()) staffNames.add(a.staff.trim()); });
+  let sid = 1;
+  db.staffList = [...staffNames].map(name => ({
+    id: sid++, name, phone: '', roleTitle: name.startsWith('BS') ? 'Bác sĩ' : 'KTV',
+    baseSalary: 0, allowance: 0, active: true
+  }));
+}
+if(!db.payrollPaid || typeof db.payrollPaid !== 'object') db.payrollPaid = {};
 // Xóa sạch nhóm "Chưa phân nhóm" và mọi dữ liệu liên kết (hóa đơn, gói chờ, lịch hẹn)
 (function purgeUngroupedServices(){
   const ungroupedSvs = db.services.filter(sv => !sv.group || sv.group === 'Chưa phân nhóm');
@@ -565,6 +575,7 @@ if(db && db.permissions){
     if(db.permissions[r]){
       if(!db.permissions[r].includes('ai_consultant')) db.permissions[r].push('ai_consultant');
       if(!db.permissions[r].includes('manuals')) db.permissions[r].push('manuals');
+      if(r==='manager' && !db.permissions[r].includes('payroll')) db.permissions[r].push('payroll');
     }
   });
 }
@@ -683,6 +694,7 @@ const menuItems = {
   products_services: { icon: '🧴', label: 'Sản phẩm & Dịch vụ' },
   manuals: { icon: '📚', label: 'Cẩm nang & Phác đồ' },
   finance: { icon: '💰', label: 'Thu chi' },
+  payroll: { icon: '💵', label: 'Lương nhân viên' },
   ai_consultant: { icon: '✨', label: 'Trợ lý AI Da & Combo' },
   users: { icon: '🔐', label: 'Tài khoản & phân quyền' },
   backup: { icon: '💾', label: 'Sao lưu dữ liệu' }
@@ -794,6 +806,7 @@ function render(){
     products_services: productsAndServicesPage,
     manuals: manualsPage,
     finance: finance,
+    payroll: payrollPage,
     ai_consultant: aiConsultantPage,
     users: users,
     backup: backup
@@ -1608,12 +1621,12 @@ function serviceTabBody(canEdit){
     const items = db.services.filter(sv => groupOf(sv) === grp);
     const open = svcExpanded.has(grp);
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 5, canEdit, scope: 'svc', onclick: `toggleFixedGroup('svc','${grpJs}')`,
+    rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 7, canEdit, scope: 'svc', onclick: `toggleFixedGroup('svc','${grpJs}')`,
       actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('svc','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
     if (open) {
-      rows += hdrRow(['STT','Tên dịch vụ','Giá bán','Giảm giá','Thành tiền','Thao tác']);
+      rows += hdrRow(['STT','Tên dịch vụ','Giá bán','Giảm giá','Tiêu hao','Hoa hồng','Thành tiền','Thao tác']);
       if (items.length === 0) {
-        rows += `<tr><td colspan="6" style="${TD_STYLE} background:#fdfbf8;" class="muted small">Chưa có dịch vụ nào trong nhóm <b>${esc(grp)}</b>. ${canEdit ? `<a href="javascript:void(0)" onclick="editService(null,'${grpJs}')" style="color:var(--gold); font-weight:600;">+ Thêm ngay</a>` : ''}</td></tr>`;
+        rows += `<tr><td colspan="8" style="${TD_STYLE} background:#fdfbf8;" class="muted small">Chưa có dịch vụ nào trong nhóm <b>${esc(grp)}</b>. ${canEdit ? `<a href="javascript:void(0)" onclick="editService(null,'${grpJs}')" style="color:var(--gold); font-weight:600;">+ Thêm ngay</a>` : ''}</td></tr>`;
       } else {
         items.forEach((x, i) => {
           const on = x.active !== false;
@@ -1621,9 +1634,11 @@ function serviceTabBody(canEdit){
           rows += `<tr ${svcDrag} style="${on ? '' : 'opacity:.55;'}">
             <td style="${TD_STYLE} text-align:center; white-space:nowrap;" class="muted small">${canEdit?'<span class="drag-handle" title="Kéo thả đổi vị trí">⋮⋮</span>':''}${i+1}</td>
             <td style="${TD_STYLE} min-width:220px;"><b>${esc(x.name)}</b></td>
-            <td style="${TD_STYLE}">${money(x.price)}</td>
-            <td style="${TD_STYLE}">${money(x.discount||0)}</td>
-            <td style="${TD_STYLE}"><b>${money(priceAfterDiscount(x))}</b></td>
+            <td style="${TD_STYLE} white-space:nowrap;">${money(x.price)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${money(x.discount||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : money(x.consumableCost||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : money(x.commissionPerSession||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;"><b>${money(priceAfterDiscount(x))}</b></td>
             <td style="${TD_STYLE} white-space:nowrap;">${canEdit ? `<button class="secondary" onclick="editService(${x.id})">Sửa</button> <button class="danger" onclick="deleteService(${x.id})">Xóa</button>
               <span onclick="toggleServiceActive(${x.id})" title="Bấm để bật/tắt hoạt động" style="display:inline-flex; align-items:center; gap:6px; margin-left:8px; cursor:pointer; vertical-align:middle;">
                 <span style="position:relative; display:inline-block; width:40px; height:22px; border-radius:999px; background:${on?'#2e9e5b':'#d9534f'};">
@@ -1654,12 +1669,12 @@ function treatmentTabBody(canEdit){
     const items = db.treatments.filter(t => t.group === grp);
     const open = trExpanded.has(grp);
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 6, canEdit, scope: 'tr', onclick: `toggleFixedGroup('tr','${grpJs}')`,
+    rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 8, canEdit, scope: 'tr', onclick: `toggleFixedGroup('tr','${grpJs}')`,
       actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('tr','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
     if (open) {
-      rows += hdrRow(['STT','Tên liệu trình','Số buổi','Giá bán','Giảm giá','Thành tiền','Thao tác']);
+      rows += hdrRow(['STT','Tên liệu trình','Số buổi','Giá bán','Giảm giá','Tiêu hao','Hoa hồng','Thành tiền','Thao tác']);
       if (items.length === 0) {
-        rows += `<tr><td colspan="7" style="${TD_STYLE} background:#fdfbf8;" class="muted small">Chưa có liệu trình nào trong nhóm <b>${esc(grp)}</b>. ${canEdit ? `<a href="javascript:void(0)" onclick="editTreatment(null,'${grpJs}')" style="color:var(--gold); font-weight:600;">+ Thêm ngay</a>` : ''}</td></tr>`;
+        rows += `<tr><td colspan="9" style="${TD_STYLE} background:#fdfbf8;" class="muted small">Chưa có liệu trình nào trong nhóm <b>${esc(grp)}</b>. ${canEdit ? `<a href="javascript:void(0)" onclick="editTreatment(null,'${grpJs}')" style="color:var(--gold); font-weight:600;">+ Thêm ngay</a>` : ''}</td></tr>`;
       } else {
         items.forEach((x, i) => {
           const on = x.active !== false;
@@ -1667,10 +1682,12 @@ function treatmentTabBody(canEdit){
           rows += `<tr ${trDrag} style="${on ? '' : 'opacity:.55;'}">
             <td style="${TD_STYLE} text-align:center; white-space:nowrap;" class="muted small">${canEdit?'<span class="drag-handle" title="Kéo thả đổi vị trí">⋮⋮</span>':''}${i+1}</td>
             <td style="${TD_STYLE} min-width:220px;"><b>${esc(x.name)}</b></td>
-            <td style="${TD_STYLE}">${x.sessions==null ? '<span class="muted">Không giới hạn</span>' : x.sessions + ' buổi'}</td>
-            <td style="${TD_STYLE}">${money(x.price)}</td>
-            <td style="${TD_STYLE}">${money(x.discount||0)}</td>
-            <td style="${TD_STYLE}"><b>${money(priceAfterDiscount(x))}</b></td>
+            <td style="${TD_STYLE} white-space:nowrap;">${x.sessions==null ? '<span class="muted">Không giới hạn</span>' : x.sessions + ' buổi'}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${money(x.price)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${money(x.discount||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : money(x.consumableCost||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : money(x.commissionPerSession||0)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;"><b>${money(priceAfterDiscount(x))}</b></td>
             <td style="${TD_STYLE} white-space:nowrap;">${canEdit ? `<button class="secondary" onclick="editTreatment(${x.id})">Sửa</button> <button class="danger" onclick="deleteTreatment(${x.id})">Xóa</button>
               <span onclick="toggleTreatmentActive(${x.id})" title="Bấm để bật/tắt hoạt động" style="display:inline-flex; align-items:center; gap:6px; margin-left:8px; cursor:pointer; vertical-align:middle;">
                 <span style="position:relative; display:inline-block; width:40px; height:22px; border-radius:999px; background:${on?'#2e9e5b':'#d9534f'};">
@@ -1732,11 +1749,24 @@ function bindPriceTotal(){
 function editService(i, defaultGroup){
   if(!['owner','manager'].includes(user.role))return;
   const sGroups=[...(db.serviceGroups && db.serviceGroups.length ? db.serviceGroups : SVC_GROUPS)];
-  const x=db.services.find(z=>z.id===i)||{name:'',group:defaultGroup||sGroups[0],price:0,discount:0};
+  const x=db.services.find(z=>z.id===i)||{name:'',group:defaultGroup||sGroups[0],price:0,discount:0,consumableCost:0,commissionPerSession:0};
   const groupOpts=sGroups.map(g=>`<option value="${esc(g)}" ${(x.group||sGroups[0])===g?'selected':''}>${esc(g)}</option>`).join('');
-  modal(i?'Sửa dịch vụ':'Thêm dịch vụ',`<div class="formgrid"><div class="field full"><label>Nhóm dịch vụ</label><select name="group">${groupOpts}</select></div>${f('Tên dịch vụ','name',x.name)}<div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)}" oninput="onMoneyInput(this)" required></div><div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div><div class="field"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div></div>`);
+  modal(i?'Sửa dịch vụ':'Thêm dịch vụ',`<div class="formgrid">
+    <div class="field full"><label>Nhóm dịch vụ</label><select name="group">${groupOpts}</select></div>
+    ${f('Tên dịch vụ','name',x.name)}
+    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)||'0'}" oninput="onMoneyInput(this)" required></div>
+    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${fmtMoneyStr(x.consumableCost??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${fmtMoneyStr(x.commissionPerSession??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div>
+  </div>`);
   bindPriceTotal();
-  submitModal(t=>{const v={group:val(t,'group'),name:val(t,'name'),price:num(t,'price'),discount:num(t,'discount')};if(i)Object.assign(x,v);else db.services.push({id:id(),...v})});
+  submitModal(t=>{
+    const cCost = parseMoney(val(t,'consumableCost'));
+    const comm = parseMoney(val(t,'commissionPerSession'));
+    const v={group:val(t,'group'),name:val(t,'name'),price:num(t,'price'),discount:num(t,'discount'),consumableCost:cCost,cost:cCost,commissionPerSession:comm};
+    if(i)Object.assign(x,v);else db.services.push({id:id(),...v});
+  });
 }
 
 function deleteService(sid){
@@ -1752,11 +1782,26 @@ function deleteService(sid){
 function editTreatment(i, defaultGroup){
   if(!['owner','manager'].includes(user.role))return;
   const tGroups=[...(db.treatmentGroups && db.treatmentGroups.length ? db.treatmentGroups : TR_GROUPS)];
-  const x=db.treatments.find(z=>z.id===i)||{name:'',group:defaultGroup||tGroups[0],sessions:'',price:0,discount:0};
+  const x=db.treatments.find(z=>z.id===i)||{name:'',group:defaultGroup||tGroups[0],sessions:'',price:0,discount:0,consumableCost:0,commissionPerSession:0};
   const groupOpts=tGroups.map(g=>`<option value="${esc(g)}" ${x.group===g?'selected':''}>${esc(g)}</option>`).join('');
-  modal(i?'Sửa liệu trình':'Thêm liệu trình',`<div class="formgrid"><div class="field full"><label>Nhóm</label><select name="group">${groupOpts}</select></div>${f('Tên liệu trình','name',x.name)}${f('Số buổi (để trống nếu không giới hạn)','sessions',x.sessions??'','number','min="0"')}<div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)}" oninput="onMoneyInput(this)" required></div><div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div><div class="field full"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div></div>`);
+  modal(i?'Sửa liệu trình':'Thêm liệu trình',`<div class="formgrid">
+    <div class="field full"><label>Nhóm</label><select name="group">${groupOpts}</select></div>
+    ${f('Tên liệu trình','name',x.name)}
+    ${f('Số buổi (để trống nếu không giới hạn)','sessions',x.sessions??'','number','min="0"')}
+    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)||'0'}" oninput="onMoneyInput(this)" required></div>
+    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${fmtMoneyStr(x.consumableCost??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${fmtMoneyStr(x.commissionPerSession??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field full"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div>
+  </div>`);
   bindPriceTotal();
-  submitModal(t=>{const sess=val(t,'sessions');const v={group:val(t,'group'),name:val(t,'name'),sessions:sess===''?null:num(t,'sessions'),price:num(t,'price'),discount:num(t,'discount')};if(i)Object.assign(x,v);else db.treatments.push({id:id(),...v})});
+  submitModal(t=>{
+    const sess=val(t,'sessions');
+    const cCost = parseMoney(val(t,'consumableCost'));
+    const comm = parseMoney(val(t,'commissionPerSession'));
+    const v={group:val(t,'group'),name:val(t,'name'),sessions:sess===''?null:num(t,'sessions'),price:num(t,'price'),discount:num(t,'discount'),consumableCost:cCost,cost:cCost,commissionPerSession:comm};
+    if(i)Object.assign(x,v);else db.treatments.push({id:id(),...v});
+  });
 }
 
 function deleteTreatment(tid){
@@ -2207,7 +2252,7 @@ function quickAddCart(itemId){
   const x = list.find(z=>z.id===Number(itemId));
   if(!x) return;
   const price = saleType==='product' ? effectivePrice(x) : priceAfterDiscount(x);
-  const cost = Number(x.cost||0);
+  const cost = Number(x.consumableCost != null ? x.consumableCost : (x.cost||0));
   const sessions = saleType==='treatment' ? Number(x.sessions||1) : 1;
   const existing = cart.find(z=>z.type===saleType && z.id===x.id);
   if(existing){
@@ -2675,7 +2720,7 @@ function addCart(){
     idVal = x.id;
     name = x.name;
     price = type === 'product' ? effectivePrice(x) : priceAfterDiscount(x);
-    cost = Number(x.cost || 0);
+    cost = Number(x.consumableCost != null ? x.consumableCost : (x.cost || 0));
     sessions = type === 'treatment' ? Number(x.sessions || 1) : 1;
 
     if (type === 'product' && qty > x.stock) {
@@ -3356,9 +3401,9 @@ function calHourBucket(t){
 }
 
 function calStaffOptions(){
-  const set = new Set(['BS Ly','BS Huy']);
-  (db.users||[]).forEach(u=>{ if(u.active && u.name) set.add(u.name); });
-  (db.appointments||[]).forEach(a=>{ if(a.staff) set.add(a.staff); });
+  const set = new Set();
+  (db.staffList||[]).forEach(s=>{ if(s.active!==false && s.name) set.add(s.name.trim()); });
+  (db.appointments||[]).forEach(a=>{ if(a.staff && a.staff.trim()) set.add(a.staff.trim()); });
   return [...set];
 }
 
@@ -3901,6 +3946,245 @@ function calPlan(){
   }
   save(); closeModal(); calendarPage();
   alert(`Đã tự động tạo ${created} buổi hẹn vào lịch.`);
+}
+
+// --- TAB LƯƠNG NHÂN VIÊN (DANH SÁCH NHÂN VIÊN + BẢNG LƯƠNG TỰ ĐỘNG THEO HOA HỒNG BUỔI) ---
+let payrollTab = 'salary'; // 'staff' | 'salary'
+let payrollYear = new Date().getFullYear();
+let payrollMonth = new Date().getMonth() + 1;
+
+function payrollShiftMonth(delta){
+  let m = Number(payrollMonth) + delta;
+  if(m < 1){ m = 12; payrollYear -= 1; }
+  else if(m > 12){ m = 1; payrollYear += 1; }
+  payrollMonth = m;
+  payrollPage();
+}
+
+function getAptCommission(a){
+  const sid = Number(a.serviceId || 0);
+  const sname = (a.serviceName || '').toLowerCase().trim();
+  const item = (sid && (db.treatments.find(t=>t.id===sid) || db.services.find(s=>s.id===sid)))
+    || db.treatments.find(t=>(t.name||'').toLowerCase().trim()===sname)
+    || db.services.find(s=>(s.name||'').toLowerCase().trim()===sname);
+  return item ? Number(item.commissionPerSession || 0) : 0;
+}
+
+function staffDoneAptsInMonth(staffName, y, m){
+  const target = (staffName || '').toLowerCase().trim();
+  if(!target) return [];
+  return (db.appointments || []).filter(a => {
+    if(a.status !== 'done') return false;
+    if((a.staff || '').toLowerCase().trim() !== target) return false;
+    const dStr = a.doneAt || a.date;
+    if(!dStr) return false;
+    let ay, am;
+    if(String(dStr).length === 10 && String(dStr).includes('-')){
+      ay = Number(dStr.slice(0,4)); am = Number(dStr.slice(5,7));
+    } else {
+      const dt = new Date(dStr);
+      ay = dt.getFullYear(); am = dt.getMonth() + 1;
+    }
+    return ay === Number(y) && am === Number(m);
+  });
+}
+
+function editStaffModal(sid){
+  if(!['owner','manager'].includes(user.role)) return;
+  const x = (db.staffList||[]).find(s => s.id === Number(sid)) || {
+    name:'', phone:'', roleTitle:'KTV', baseSalary:0, allowance:0, active:true
+  };
+  modal(sid ? 'Sửa thông tin nhân viên' : 'Thêm nhân viên mới', `
+    <div class="formgrid">
+      <div class="field full"><label>Họ tên nhân viên / Bác sĩ (khớp tên phân công trên Lịch hẹn)</label><input name="name" value="${esc(x.name)}" placeholder="VD: BS Huy, KTV Lan..." required></div>
+      <div class="field"><label>Số điện thoại</label><input name="phone" value="${esc(x.phone||'')}" placeholder="09..."></div>
+      <div class="field"><label>Chức vụ</label><input name="roleTitle" value="${esc(x.roleTitle||'KTV')}" placeholder="VD: Bác sĩ, KTV, Thu ngân..."></div>
+      <div class="field"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${fmtMoneyStr(x.baseSalary||0)||'0'}" oninput="onMoneyInput(this)" required></div>
+      <div class="field"><label>Phụ cấp (đ)</label><input name="allowance" type="text" inputmode="numeric" value="${fmtMoneyStr(x.allowance||0)||'0'}" oninput="onMoneyInput(this)" required></div>
+      <div class="field full"><label>Trạng thái</label>
+        <select name="active">
+          <option value="1" ${x.active!==false?'selected':''}>Đang làm việc</option>
+          <option value="0" ${x.active===false?'selected':''}>Đã nghỉ</option>
+        </select>
+      </div>
+    </div>
+  `, sid ? 'Lưu thay đổi' : 'Thêm nhân viên');
+  submitModal(t => {
+    const newName = val(t,'name').trim();
+    if(!newName) throw Error('Tên nhân viên không được để trống');
+    if((db.staffList||[]).some(s => s.name.toLowerCase().trim()===newName.toLowerCase() && s.id !== Number(sid))){
+      throw Error('Tên nhân viên này đã tồn tại');
+    }
+    const oldName = x.name;
+    const v = {
+      name: newName,
+      phone: val(t,'phone').trim(),
+      roleTitle: val(t,'roleTitle').trim(),
+      baseSalary: parseMoney(val(t,'baseSalary')),
+      allowance: parseMoney(val(t,'allowance')),
+      active: val(t,'active') === '1'
+    };
+    if(sid){
+      Object.assign(x, v);
+      if(oldName && oldName !== newName){
+        (db.appointments||[]).forEach(a => { if((a.staff||'').trim() === oldName) a.staff = newName; });
+      }
+    } else {
+      db.staffList.push({ id: id(), ...v });
+    }
+  });
+}
+
+function deleteStaff(sid){
+  if(!['owner','manager'].includes(user.role)) return;
+  const s = (db.staffList||[]).find(x => x.id === Number(sid));
+  if(!s) return;
+  if(!confirm(`Xóa nhân viên "${s.name}" khỏi danh sách?`)) return;
+  db.staffList = db.staffList.filter(x => x.id !== Number(sid));
+  save();
+  payrollPage();
+}
+
+function viewStaffCommissionDetail(sid){
+  const st = (db.staffList||[]).find(x => x.id === Number(sid));
+  if(!st) return;
+  const apts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
+  const totalComm = apts.reduce((sum, a) => sum + getAptCommission(a), 0);
+
+  modal(`Chi tiết hoa hồng — ${esc(st.name)} (Tháng ${payrollMonth}/${payrollYear})`, `
+    <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span>Tổng số buổi hoàn thành: <b>${apts.length} buổi</b></span>
+      <span>Tổng hoa hồng: <b class="good">${money(totalComm)}</b></span>
+    </div>
+    ${table(
+      ['Ngày hoàn thành','Khách hàng','Liệu trình / Dịch vụ','Buổi','Hoa hồng'],
+      apts.map(a => {
+        const dStr = a.doneAt ? date(a.doneAt) : fmtDateVN(a.date);
+        const comm = getAptCommission(a);
+        return `<tr>
+          <td class="small">${dStr}</td>
+          <td><b>${esc(calPersonName(a))}</b></td>
+          <td>${esc(calServiceName(a))}</td>
+          <td>Buổi ${a.session||1}/${a.total||1}</td>
+          <td class="good"><b>${money(comm)}</b></td>
+        </tr>`;
+      })
+    )}
+  `, 'Đóng', true);
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
+
+function payMonthlySalaryToFinance(totalPayroll){
+  if(!(totalPayroll > 0)) return alert('Tổng quỹ lương tháng này đang là 0 đ.');
+  const ymKey = `${payrollYear}-${String(payrollMonth).padStart(2,'0')}`;
+  if(db.payrollPaid && db.payrollPaid[ymKey]){
+    if(!confirm(`Tháng ${payrollMonth}/${payrollYear} đã được chi lương (${money(db.payrollPaid[ymKey].total)}) vào Thu chi trước đó. Bạn có muốn tạo thêm phiếu chi mới?`)) return;
+  } else {
+    if(!confirm(`Xác nhận chi tổng quỹ lương Tháng ${payrollMonth}/${payrollYear} là ${money(totalPayroll)} sang tab Thu chi?`)) return;
+  }
+  db.expenses.push({
+    id: id(),
+    at: today(),
+    type: 'expense',
+    category: 'Lương & Hoa hồng NV',
+    method: 'Chuyển khoản',
+    note: `Chi lương nhân viên Tháng ${payrollMonth}/${payrollYear}`,
+    amount: totalPayroll,
+    by: user.name
+  });
+  db.payrollPaid[ymKey] = { at: today(), total: totalPayroll, by: user.name };
+  save();
+  alert(`Đã đẩy phiếu chi lương ${money(totalPayroll)} sang tab Thu chi!`);
+  payrollPage();
+}
+
+function payrollPage(){
+  if(!['owner','manager'].includes(user.role)) return;
+  const subTabs = [['salary','Bảng lương nhân viên'],['staff','Danh sách nhân viên']];
+  const tabsHtml = `<div style="display:flex; gap:4px; border-bottom:2px solid #ece5de; margin-bottom:14px;">
+    ${subTabs.map(([k,l])=>`<button type="button" onclick="payrollTab='${k}';payrollPage()" style="padding:9px 18px; border:none; border-radius:8px 8px 0 0; cursor:pointer; font-weight:600; background:${payrollTab===k?'var(--gold)':'transparent'}; color:${payrollTab===k?'#fff':'#8f654c'};">${l}</button>`).join('')}
+  </div>`;
+
+  let bodyHtml = '';
+  if(payrollTab === 'staff'){
+    const list = db.staffList || [];
+    bodyHtml = `
+      <div class="toolbar">
+        <div>
+          <h3 style="margin:0;">Danh sách nhân viên (${list.length})</h3>
+          <div class="muted small">Tên nhân viên ở đây sẽ tự đồng bộ sang danh sách chọn Người phụ trách trên Lịch hẹn.</div>
+        </div>
+        <button onclick="editStaffModal()">+ Thêm nhân viên</button>
+      </div>
+      ${table(
+        ['STT','Họ tên','Số điện thoại','Chức vụ','Lương cơ bản','Phụ cấp','Trạng thái','Thao tác'],
+        list.map((s, idx) => `<tr>
+          <td class="muted small">${idx+1}</td>
+          <td><b>${esc(s.name)}</b></td>
+          <td>${esc(s.phone || '—')}</td>
+          <td><span class="tag" style="background:#f0e8e0;color:#5c4638;">${esc(s.roleTitle||'KTV')}</span></td>
+          <td>${money(s.baseSalary||0)}</td>
+          <td>${money(s.allowance||0)}</td>
+          <td>${s.active!==false?'<span class="good">Đang làm</span>':'<span class="muted">Đã nghỉ</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button class="secondary" onclick="editStaffModal(${s.id})">Sửa</button>
+            <button class="danger" onclick="deleteStaff(${s.id})">Xóa</button>
+          </td>
+        </tr>`)
+      )}`;
+  } else {
+    const activeStaff = (db.staffList || []).filter(s => s.active !== false);
+    const ymKey = `${payrollYear}-${String(payrollMonth).padStart(2,'0')}`;
+    const paidInfo = db.payrollPaid ? db.payrollPaid[ymKey] : null;
+    let totalBase = 0, totalComm = 0, totalAllow = 0, totalGrand = 0;
+
+    const rows = activeStaff.map(st => {
+      const doneApts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
+      const comm = doneApts.reduce((sum, a) => sum + getAptCommission(a), 0);
+      const base = Number(st.baseSalary || 0);
+      const allow = Number(st.allowance || 0);
+      const total = base + comm + allow;
+      totalBase += base; totalComm += comm; totalAllow += allow; totalGrand += total;
+
+      return `<tr>
+        <td><b>${esc(st.name)}</b></td>
+        <td class="small muted">${esc(st.roleTitle||'KTV')}</td>
+        <td>${money(base)}</td>
+        <td style="text-align:center;"><b>${doneApts.length}</b> buổi</td>
+        <td class="good"><b>${money(comm)}</b></td>
+        <td>${money(allow)}</td>
+        <td><b style="color:var(--primary);font-size:14px;">${money(total)}</b></td>
+        <td style="white-space:nowrap;">
+          <button class="secondary" onclick="viewStaffCommissionDetail(${st.id})">👁 Chi tiết buổi</button>
+        </td>
+      </tr>`;
+    });
+
+    bodyHtml = `
+      <div class="calnav" style="margin-top:0;">
+        <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
+        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} ${paidInfo?`<span class="tag" style="background:#e4f4e9;color:#238267;margin-left:6px;">✓ Đã chi lương (${money(paidInfo.total)})</span>`:''}</div>
+        <div><button type="button" class="secondary" onclick="payrollYear=new Date().getFullYear();payrollMonth=new Date().getMonth()+1;payrollPage()">Tháng này</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
+      </div>
+
+      ${table(['Nhân viên','Chức vụ','Lương cơ bản','Buổi xong','Hoa hồng','Phụ cấp','Thực lãnh','Chi tiết'], rows)}
+
+      <div style="margin-top:14px;padding:14px 16px;background:#faf5ef;border:1px solid #eadfd5;border-radius:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;">
+          <span>Lương CB: <b>${money(totalBase)}</b></span>
+          <span>Tổng hoa hồng: <b class="good">${money(totalComm)}</b></span>
+          <span>Tổng phụ cấp: <b>${money(totalAllow)}</b></span>
+          <span>Tổng quỹ lương: <b style="color:#c24c50;font-size:15px;">${money(totalGrand)}</b></span>
+        </div>
+        <button style="background:var(--green);" onclick="payMonthlySalaryToFinance(${totalGrand})">💸 Chi lương sang Thu chi</button>
+      </div>`;
+  }
+
+  $('#content').innerHTML = `<div class="box">
+    <h2 style="margin-bottom:12px;">💵 Quản lý Lương nhân viên</h2>
+    ${tabsHtml}
+    ${bodyHtml}
+  </div>`;
 }
 
 // --- QUẢN LÝ CẨM NANG & TÀI LIỆU PHÁC ĐỒ SPA ---
