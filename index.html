@@ -733,14 +733,14 @@ function render(){
   if(!user){
     $('#app').innerHTML=`
       <div class="login">
-        <div class="loginbox">
+        <form class="loginbox" onsubmit="event.preventDefault();login()">
           <div class="brand" style="white-space:nowrap; font-size:24px;">✦ Ly MD Beauty</div>
           <h2>Đăng nhập quản lý</h2>
           <p class="sub">Spa • Thẩm mỹ • Mỹ phẩm</p>
           <div class="field"><label>Tài khoản</label><input id="username" autocomplete="off" value="" placeholder="Nhập tên tài khoản..."></div>
           <div class="field"><label>Mật khẩu</label><input id="password" type="password" autocomplete="current-password" value="" placeholder="Nhập mật khẩu..."></div>
-          <button style="width:100%;margin:12px 0" onclick="login()">Đăng nhập</button>
-        </div>
+          <button type="submit" style="width:100%;margin:12px 0">Đăng nhập</button>
+        </form>
       </div>`;
     return;
   }
@@ -3964,11 +3964,15 @@ function calModal(a){
       </div>
       <div class="field">
         <label>Trạng thái</label>
-        <select id="calStatus">
+        <select id="calStatus" onchange="const w=$('#calDoneDateWrap'), d=$('#calDoneDate'); if(w)w.style.display=this.value==='done'?'block':'none'; if(this.value==='done'&&d&&!d.value)d.value=isoLocal(new Date());">
           <option value="booked" ${a.status==='booked'?'selected':''}>Đã đặt (Màu riêng của khách)</option>
           <option value="done" ${a.status==='done'?'selected':''}>Hoàn thành (Màu xanh lá)</option>
           <option value="cancel" ${a.status==='cancel'?'selected':''}>Hủy</option>
         </select>
+      </div>
+      <div class="field" id="calDoneDateWrap" style="display:${a.status==='done'?'block':'none'};">
+        <label>Ngày hoàn thành (tính hoa hồng)</label>
+        <input id="calDoneDate" type="date" value="${a.doneAt ? isoLocal(new Date(a.doneAt)) : (a.status==='done' ? (a.date||isoLocal(new Date())) : '')}">
       </div>
       <div class="field"><label>Buổi số</label><input id="calSession" type="number" min="1" value="${a.session||1}" required></div>
       <div class="field"><label>Tổng số buổi</label><input id="calTotal" type="number" min="1" value="${a.total||1}" required></div>
@@ -3992,13 +3996,18 @@ function calModal(a){
     if(warn && !confirm('⚠️ Cảnh báo trùng giờ:\n'+warn+'\n\nBạn vẫn muốn lưu lịch này?')){
       throw Error('Đã hủy lưu để chọn lại giờ.');
     }
+    const doneDateInp = $('#calDoneDate')?.value;
+    if(a2.status==='done'){
+      const dStr = doneDateInp || isoLocal(new Date());
+      const tStr = new Date().toTimeString().slice(0,8);
+      a2.doneAt = new Date(dStr + 'T' + tStr).toISOString();
+    } else {
+      a2.doneAt = null;
+    }
     if(editAppointment){
       const target=db.appointments.find(x=>x.id===editAppointment);
-      if(a2.status==='done' && !target.doneAt) a2.doneAt=today();
-      if(a2.status!=='done') a2.doneAt=null;
       Object.assign(target, a2);
     }else{
-      if(a2.status==='done') a2.doneAt=today();
       db.appointments.push({...a2, id:id()});
     }
   });
@@ -4052,7 +4061,7 @@ function calMarkDone(aptId){
   const a=db.appointments.find(x=>x.id===Number(aptId));
   if(!a) return;
   a.status='done';
-  if(!a.doneAt) a.doneAt=today();
+  a.doneAt=today();
   save();
   calendarPage();
 }
