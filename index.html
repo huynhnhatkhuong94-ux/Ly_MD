@@ -1976,6 +1976,10 @@ function deleteCustomer(cid){
 
 function customers(){
   const keyword = (customerFilterKeyword || '').toLowerCase().trim();
+  const codeNum = c => {
+    const m = String(c.code || '').match(/(\d+)/);
+    return m ? Number(m[1]) : Number(c.id || 0);
+  };
   const filteredList = db.customers.filter(x => {
     const matchText = !keyword || (x.name || '').toLowerCase().includes(keyword) || (x.phone || '').includes(keyword) || (x.code || '').toLowerCase().includes(keyword);
     if (!matchText) return false;
@@ -1983,7 +1987,7 @@ function customers(){
     if (customerDebtFilter === 'debt') return debt > 0;
     if (customerDebtFilter === 'clear') return debt === 0;
     return true;
-  });
+  }).sort((a, b) => codeNum(b) - codeNum(a));
 
   const rows = filteredList.map(x => {
     const visits = db.sales.filter(s =>
@@ -1998,6 +2002,7 @@ function customers(){
     return `<tr style="cursor:pointer;" ondblclick="editCustomer(${x.id})" title="Nhấp đúp để xem chi tiết & chỉnh sửa">
       <td class="small muted">${esc(x.code||('KH-'+String(x.id).padStart(5,'0')))}</td>
       <td><b>${esc(x.name)}</b></td>
+      <td>${x.gender ? `<span class="tag" style="background:${x.gender==='Nữ'?'#fde9f4':'#e6f0ff'};color:${x.gender==='Nữ'?'#9b2c68':'#19407a'};">${esc(x.gender)}</span>` : '<span class="muted">—</span>'}</td>
       <td>${esc(x.phone || '—')}</td>
       <td>${x.birthYear?esc(x.birthYear):'—'}</td>
       <td class="${debt>0?'st-debt':'muted'}">${money(debt)}</td>
@@ -2028,7 +2033,7 @@ function customers(){
         <button onclick="editCustomer()">+ Thêm khách hàng</button>
       </div>
       <p class="hint" style="margin-top:-5px; margin-bottom:12px;">💡 <b>Mẹo:</b> Nhấp đúp vào dòng khách hàng bất kỳ để xem lịch sử mua hàng / chốt liệu trình và chỉnh sửa thông tin.</p>
-      ${table(['Mã KH','Họ tên','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows)}
+      ${table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows)}
     </div>`;
 
   if (hadFocus) {
@@ -2156,17 +2161,38 @@ function renderPkgProgressCard(pkg, custId){
 
 function editCustomer(i){
   const x = db.customers.find(z => z.id === i) || { name: '', phone: '', birthYear: '', note: '' };
+  const findDupPhone = (phoneVal, ignoreId = null) => {
+    const cleanP = String(phoneVal || '').replace(/\s+/g, '').trim();
+    if (!cleanP) return null;
+    return db.customers.find(c => Number(c.id) !== Number(ignoreId) && String(c.phone || '').replace(/\s+/g, '').trim() === cleanP) || null;
+  };
+
   if (!i) {
     modal('Thêm khách hàng', `
       <div class="formgrid">
         <div class="field"><label>Họ tên</label><input name="name" value="" required></div>
-        <div class="field"><label>Số điện thoại</label><input name="phone" value=""></div>
+        <div class="field">
+          <label>Giới tính</label>
+          <select name="gender">
+            <option value="Nữ" selected>Nữ</option>
+            <option value="Nam">Nam</option>
+            <option value="Khác">Khác</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Số điện thoại</label>
+          <input name="phone" value="" oninput="const w=$('#dupPhoneWarn');if(w){const p=this.value.replace(/\s+/g,'').trim();const d=p?db.customers.find(c=>String(c.phone||'').replace(/\s+/g,'').trim()===p):null;w.textContent=d?'⚠️ SĐT này đã tồn tại: '+d.name+' ('+(d.code||'')+')':'';}">
+          <div id="dupPhoneWarn" class="small bad"></div>
+        </div>
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value=""></div>
-        <div class="field"><label>Ghi chú</label><input name="note" value=""></div>
+        <div class="field full"><label>Ghi chú</label><input name="note" value=""></div>
       </div>
     `);
     submitModal(t => {
-      const v = { name: val(t, 'name'), phone: val(t, 'phone'), birthYear: val(t, 'birthYear'), note: val(t, 'note') };
+      const phone = val(t, 'phone').trim();
+      const dup = findDupPhone(phone, null);
+      if (dup) throw Error(`Số điện thoại "${phone}" đã trùng với khách hàng ${dup.name} (${dup.code || ''}). Không thể thêm trùng!`);
+      const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: val(t, 'note'), prepaidBalance: 0 };
       const nc={ id: id(), code: nextCustomerCode(), ...v }; db.customers.push(nc);
     });
     return;
@@ -2256,7 +2282,19 @@ function editCustomer(i){
     <div class="cust-detail-grid">
       <div>
         <div class="field"><label>Họ tên</label><input name="name" value="${esc(x.name)}" required></div>
-        <div class="field"><label>Số điện thoại</label><input name="phone" value="${esc(x.phone)}"></div>
+        <div class="field">
+          <label>Giới tính</label>
+          <select name="gender">
+            <option value="Nữ" ${(x.gender||'Nữ')==='Nữ'?'selected':''}>Nữ</option>
+            <option value="Nam" ${x.gender==='Nam'?'selected':''}>Nam</option>
+            <option value="Khác" ${x.gender==='Khác'?'selected':''}>Khác</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Số điện thoại</label>
+          <input name="phone" value="${esc(x.phone)}" oninput="const w=$('#dupPhoneWarn');if(w){const p=this.value.replace(/\s+/g,'').trim();const d=p?db.customers.find(c=>Number(c.id)!==${x.id}&&String(c.phone||'').replace(/\s+/g,'').trim()===p):null;w.textContent=d?'⚠️ SĐT này đã tồn tại: '+d.name+' ('+(d.code||'')+')':'';}">
+          <div id="dupPhoneWarn" class="small bad"></div>
+        </div>
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value="${esc(x.birthYear||'')}"></div>
         <div class="field"><label>Ghi chú</label><input name="note" value="${esc(x.note)}"></div>
         <div class="field"><label>Công nợ hiện tại</label><input value="${money(customerDebt(x.name))}" disabled></div>
@@ -2276,7 +2314,10 @@ function editCustomer(i){
   `, 'Lưu', true);
 
   submitModal(t => {
-    const v = { name: val(t, 'name'), phone: val(t, 'phone'), birthYear: val(t, 'birthYear'), note: val(t, 'note') };
+    const phone = val(t, 'phone').trim();
+    const dup = findDupPhone(phone, x.id);
+    if (dup) throw Error(`Số điện thoại "${phone}" đã trùng với khách hàng ${dup.name} (${dup.code || ''}). Vui lòng kiểm tra lại!`);
+    const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: val(t, 'note') };
     Object.assign(x, v);
   });
 }
