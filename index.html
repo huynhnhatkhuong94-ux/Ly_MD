@@ -32,7 +32,19 @@ input,select{padding:10px 12px;border:1px solid #dfd7d0;border-radius:9px;backgr
 .hint{font-size:12px;color:var(--muted);line-height:1.6}
 
 .shell{display:flex;min-height:100vh}
-.sidebar{width:244px;background:#322c2a;color:#f7f1eb;padding:24px 13px;flex-shrink:0;transition:width 0.3s ease;position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start}
+.sidebar{width:224px;background:#322c2a;color:#f7f1eb;padding:20px 12px 14px;flex-shrink:0;transition:width 0.25s ease;position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.sidebar-top{display:flex;flex-direction:column}
+.sidebar-footer{border-top:1px solid #4a3f3b;padding-top:12px;display:flex;flex-direction:column;gap:7px}
+.sidebar-footer .sf-pill{font-size:11.5px;padding:6px 9px;border-radius:8px;background:#3f3633;color:#f1e6dc;word-break:break-word}
+.sidebar-footer .sf-pill.online{background:#1f3b32;color:#9de0c7}
+.sidebar-footer .sf-actions{display:flex;gap:6px}
+.sidebar-footer button{padding:7px 9px;font-size:12px;border-radius:8px;flex:1}
+.sidebar.collapsed .sidebar-footer .sf-text{display:none !important}
+.sidebar.collapsed .sidebar-footer .sf-actions{flex-direction:column}
+.mobile-top-actions{display:none}
+.drag-handle{cursor:grab;color:#a89687;font-weight:700;padding:0 4px;user-select:none;font-size:13px}
+.drag-handle:active{cursor:grabbing}
+tr.drag-over-row, tr.drag-over-grp{outline:2px dashed var(--gold);background:#fcf3e6 !important}
 .sidebar.collapsed{width:70px !important;padding:24px 8px !important}
 .sidebar.collapsed .brand-text, .sidebar.collapsed .nav-text{display:none !important}
 .sidebar.collapsed .nav{text-align:center;padding:12px 6px;justify-content:center}
@@ -83,14 +95,21 @@ td button{padding:7px 10px;margin:2px}
 button:active{transform:scale(0.98)}
 .tablewrap{-webkit-overflow-scrolling:touch}
 @media(max-width:1180px){.wait-panel{position:static !important}}
+@media(max-width:1440px){
+  .main{padding:20px 22px}
+  th,td{padding:10px 9px}
+}
 @media(max-width:1050px){
   .grid{grid-template-columns:repeat(2,1fr)}
   .two{grid-template-columns:1fr !important}
-  .main{padding:20px}
+  .main{padding:16px 18px}
 }
 @media(max-width:750px){
   .shell{display:block}
-  .sidebar{width:100% !important;height:auto;position:sticky;top:0;z-index:25;padding:10px 12px;display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .sidebar{width:100% !important;height:auto;position:sticky;top:0;z-index:25;padding:8px 10px;display:block;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .sidebar-top{flex-direction:row;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:5px;align-items:center}
+  .sidebar-footer{display:none !important}
+  .mobile-top-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .collapse-btn{display:none !important}
   .brand-container{margin-bottom:0;margin-right:6px;flex-shrink:0}
   .nav{width:auto;margin:0;padding:8px 11px;min-height:38px;border-radius:8px;flex-shrink:0}
@@ -719,33 +738,48 @@ function render(){
   $('#app').innerHTML=`
     <div class="shell">
       <aside class="sidebar ${sidebarCollapsed ? 'collapsed' : ''}">
-        <div class="brand-container">
-          <div class="brand" style="font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin:0; color:#f1d4b7; display:flex; align-items:center;">
-            <span class="brand-text">✦ Ly MD Beauty</span>
-            <span style="display:${sidebarCollapsed?'inline':'none'}">✦</span>
+        <div class="sidebar-top">
+          <div class="brand-container">
+            <div class="brand" style="font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin:0; color:#f1d4b7; display:flex; align-items:center;">
+              <span class="brand-text">✦ Ly MD Beauty</span>
+              <span style="display:${sidebarCollapsed?'inline':'none'}">✦</span>
+            </div>
+            <button class="collapse-btn" onclick="sidebarCollapsed = !sidebarCollapsed; render();" title="Thu gọn / Mở rộng menu">
+              ${sidebarCollapsed ? '▶' : '◀'}
+            </button>
           </div>
-          <button class="collapse-btn" onclick="sidebarCollapsed = !sidebarCollapsed; render();" title="Thu gọn / Mở rộng menu">
-            ${sidebarCollapsed ? '▶' : '◀'}
-          </button>
+          ${Object.entries(menuItems).filter(([k])=>allowed(k)).map(([k, item])=>`
+            <button class="nav ${view===k?'active':''}" onclick="go('${k}')" title="${item.label}">
+              <span style="font-size:16px; flex-shrink:0;">${item.icon}</span>
+              <span class="nav-text" style="${sidebarCollapsed?'display:none;':''}">${item.label}</span>
+            </button>
+          `).join('')}
         </div>
-        ${Object.entries(menuItems).filter(([k])=>allowed(k)).map(([k, item])=>`
-          <button class="nav ${view===k?'active':''}" onclick="go('${k}')" title="${item.label}">
-            <span style="font-size:16px; flex-shrink:0;">${item.icon}</span>
-            <span class="nav-text" style="${sidebarCollapsed?'display:none;':''}">${item.label}</span>
-          </button>
-        `).join('')}
+
+        <div class="sidebar-footer">
+          <div id="sbStatusBadge" class="sf-pill ${sbClient?'online':''}" title="${esc(sbStatusText)}">
+            <span>${sbClient?'☁️':'○'}</span> <span class="sf-text">${esc(sbStatusText.replace(/^☁️\s*|^○\s*/,''))}</span>
+          </div>
+          <div class="sf-pill" title="${esc(user.name)} · ${roleName[user.role]}">
+            <span>👤</span> <span class="sf-text"><b>${esc(user.name)}</b> · ${roleName[user.role]}</span>
+          </div>
+          <div class="sf-actions">
+            ${sbClient ? `<button style="background:#4a3d38;color:#f7f1eb;" onclick="sbPullAll(true)" title="Đồng bộ dữ liệu">🔄 <span class="sf-text">Đồng bộ</span></button>` : ''}
+            <button style="background:#5c4638;color:#f7f1eb;" onclick="logout()" title="Đăng xuất">⏻ <span class="sf-text">Đăng xuất</span></button>
+          </div>
+        </div>
       </aside>
       <main class="main">
         <div class="top">
           <div>
             <h1>${esc(currentMenu.label)}</h1>
-            <div class="muted small">Hệ thống quản lý Spa • Bản demo</div>
+            <div class="muted small">Hệ thống quản lý Spa</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="sbStatusBadge" class="tag" style="background:#eef6f3;color:#238267;" title="Trạng thái đồng bộ dữ liệu">${esc(sbStatusText)}</span>
-            ${sbClient ? `<button class="secondary" style="padding:7px 11px;font-size:12px;" onclick="sbPullAll(true)">🔄 Đồng bộ</button>` : ''}
-            <span class="tag">${esc(user.name)} · ${roleName[user.role]}</span> 
-            <button class="secondary" onclick="logout()">Đăng xuất</button>
+          <div class="mobile-top-actions">
+            <span class="tag" style="background:#eef6f3;color:#238267;">${esc(sbStatusText)}</span>
+            ${sbClient ? `<button class="secondary" style="padding:6px 10px;font-size:12px;" onclick="sbPullAll(true)">🔄 Đồng bộ</button>` : ''}
+            <span class="tag">${esc(user.name)}</span>
+            <button class="secondary" style="padding:6px 10px;font-size:12px;" onclick="logout()">Đăng xuất</button>
           </div>
         </div>
         <section id="content"></section>
@@ -1370,28 +1404,116 @@ function prodTabsBar(){
   </div>`;
 }
 
+let _psDrag = null; // { kind: 'group'|'item', scope: 'prod'|'svc'|'tr', key: string|number }
+
+function psDragStart(e, kind, scope, key){
+  _psDrag = { kind, scope, key };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(key));
+}
+
+function psDragOver(e, cls){
+  if(!_psDrag) return;
+  e.preventDefault();
+  e.currentTarget.classList.add(cls);
+}
+
+function psDragLeave(e, cls){
+  e.currentTarget.classList.remove(cls);
+}
+
+function psDropGroup(e, scope, targetGrp){
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over-grp');
+  if(!_psDrag || _psDrag.kind !== 'group' || _psDrag.scope !== scope) return;
+  const fromGrp = _psDrag.key;
+  _psDrag = null;
+  if(fromGrp === targetGrp) return;
+
+  const arr = scope === 'prod' ? db.productGroups : scope === 'svc' ? db.serviceGroups : db.treatmentGroups;
+  const fromIdx = arr.indexOf(fromGrp);
+  const toIdx = arr.indexOf(targetGrp);
+  if(fromIdx < 0 || toIdx < 0) return;
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+  save();
+  productsAndServicesPage();
+}
+
+function psDropItem(e, scope, targetId){
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over-row');
+  if(!_psDrag || _psDrag.kind !== 'item' || _psDrag.scope !== scope) return;
+  const fromId = Number(_psDrag.key);
+  _psDrag = null;
+  if(fromId === Number(targetId)) return;
+
+  const arr = scope === 'prod' ? db.products : scope === 'svc' ? db.services : db.treatments;
+  const fromIdx = arr.findIndex(x => Number(x.id) === fromId);
+  const toIdx = arr.findIndex(x => Number(x.id) === Number(targetId));
+  if(fromIdx < 0 || toIdx < 0) return;
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+  save();
+  productsAndServicesPage();
+}
+
+function editGroupModal(scope, oldName){
+  if(!['owner','manager'].includes(user.role)) return;
+  const arr = scope === 'prod' ? db.productGroups : scope === 'svc' ? db.serviceGroups : db.treatmentGroups;
+  modal('Sửa tên nhóm', `
+    <div class="field">
+      <label>Tên nhóm mới</label>
+      <input name="newName" value="${esc(oldName)}" required autofocus>
+    </div>
+  `, 'Lưu thay đổi');
+  submitModal(t => {
+    const nn = val(t, 'newName').trim();
+    if(!nn) throw Error('Tên nhóm không được để trống');
+    if(nn === oldName) return;
+    if(arr.some(g => g.toLowerCase() === nn.toLowerCase())) throw Error('Tên nhóm này đã tồn tại');
+    const idx = arr.indexOf(oldName);
+    if(idx >= 0) arr[idx] = nn;
+
+    if(scope === 'prod'){
+      db.products.forEach(p => { if((p.category||'').trim() === oldName) p.category = nn; });
+      if(expandedGroups.has(oldName)){ expandedGroups.delete(oldName); expandedGroups.add(nn); }
+    } else if(scope === 'svc'){
+      db.services.forEach(sv => { if((sv.group||'') === oldName) sv.group = nn; });
+      if(svcExpanded.has(oldName)){ svcExpanded.delete(oldName); svcExpanded.add(nn); }
+    } else {
+      db.treatments.forEach(tr => { if((tr.group||'') === oldName) tr.group = nn; });
+      if(trExpanded.has(oldName)){ trExpanded.delete(oldName); trExpanded.add(nn); }
+    }
+  });
+}
+
 function gridTable(widths, bodyHtml, minW){
   return `<div class="tablewrap" style="overflow-x:auto;">
-    <table style="width:100%; min-width:${minW}px; table-layout:fixed; border-collapse:collapse;">
-      <colgroup>${widths.map(w => `<col style="width:${w};">`).join('')}</colgroup>
+    <table style="width:100%; min-width:${minW}px; table-layout:auto; border-collapse:collapse;">
       <tbody>${bodyHtml}</tbody>
     </table></div>`;
 }
 
 function hdrRow(headers){
-  return `<tr>${headers.map(h => `<th style="${TH_STYLE}">${h}</th>`).join('')}</tr>`;
+  return `<tr>${headers.map((h, idx) => `<th style="${TH_STYLE}${idx===1?'min-width:230px;':''}">${h}</th>`).join('')}</tr>`;
 }
 
-function groupHeadRow({ name, count, open, colspan, onclick, actionHtml }){
-  return `<tr onclick="${onclick}" style="cursor:pointer; background:${open?'#faf5ee':'#fff'}; border-top:1px solid #ece5de;">
+function groupHeadRow({ name, count, open, colspan, onclick, actionHtml, canEdit, scope }){
+  const grpJs = String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const dragAttrs = canEdit && scope
+    ? `draggable="true" ondragstart="psDragStart(event,'group','${scope}','${grpJs}')" ondragover="psDragOver(event,'drag-over-grp')" ondragleave="psDragLeave(event,'drag-over-grp')" ondrop="psDropGroup(event,'${scope}','${grpJs}')"`
+    : '';
+  return `<tr ${dragAttrs} onclick="${onclick}" style="cursor:pointer; background:${open?'#faf5ee':'#fff'}; border-top:1px solid #ece5de;">
     <td colspan="${colspan}" style="padding:10px;">
       <div style="display:flex; align-items:center; gap:8px;">
+        ${canEdit && scope ? `<span class="drag-handle" title="Kéo thả để đổi vị trí nhóm" onclick="event.stopPropagation()">⋮⋮</span>` : ''}
         <span style="display:inline-block; width:16px; color:var(--gold); font-size:12px;">${open?'▼':'▶'}</span>
         <b style="font-size:14.5px; color:#5c4638;">${esc(name)}</b>
         <span class="tag" style="background:#f0e8e0; color:#6b4a30;">${count}</span>
       </div>
     </td>
-    <td style="padding:10px; text-align:right;" onclick="event.stopPropagation()">${actionHtml||''}</td>
+    <td style="padding:10px; text-align:right; white-space:nowrap;" onclick="event.stopPropagation()">${actionHtml||''}</td>
   </tr>`;
 }
 
@@ -1417,9 +1539,9 @@ function productTabBody(canEdit){
     const grpSafe = esc(grp);
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     rows += groupHeadRow({
-      name: grp, count: `${items.length} SP`, open: isExpanded, colspan: 8,
+      name: grp, count: `${items.length} SP`, open: isExpanded, colspan: 8, canEdit, scope: 'prod',
       onclick: `toggleGroup('${grpJs}')`,
-      actionHtml: canEdit ? `<button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteGroup('${grpJs}')">🗑 Xóa nhóm</button>` : ''
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('prod','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteGroup('${grpJs}')">🗑 Xóa nhóm</button>` : ''
     });
     if (isExpanded) {
       rows += hdrRow(['STT','Tên sản phẩm','Giá bán','Giá niêm yết','Giá nhập','Tồn kho','Ghi chú','Xuất xứ','Thao tác']);
@@ -1428,15 +1550,17 @@ function productTabBody(canEdit){
       } else {
         items.forEach((x, i) => {
           const on = x.active !== false;
-          rows += `<tr style="${on ? '' : 'opacity:.55;'}">
-            <td style="${TD_STYLE} text-align:center;" class="muted small">${i+1}</td>
-            <td style="${TD_STYLE}"><b>${esc(x.name)}</b><div class="muted" style="font-size:11px;">Mã: ${esc(x.sku)}</div></td>
-            <td style="${TD_STYLE}"><b>${fmtOptMoney(x.price)}</b></td>
-            <td style="${TD_STYLE}">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : fmtOptMoney(x.listedPrice)}</td>
-            <td style="${TD_STYLE}">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : fmtOptMoney(x.cost)}</td>
-            <td style="${TD_STYLE}" class="${x.stock<=x.min?'bad':''}">${x.stock} ${esc(x.unit)}</td>
+          const canDragItem = canEdit && !['asc','desc'].includes(prodPriceFilter);
+          const itemDrag = canDragItem ? `draggable="true" ondragstart="psDragStart(event,'item','prod',${x.id})" ondragover="psDragOver(event,'drag-over-row')" ondragleave="psDragLeave(event,'drag-over-row')" ondrop="psDropItem(event,'prod',${x.id})"` : '';
+          rows += `<tr ${itemDrag} style="${on ? '' : 'opacity:.55;'}">
+            <td style="${TD_STYLE} text-align:center; white-space:nowrap;" class="muted small">${canDragItem?'<span class="drag-handle" title="Kéo thả đổi vị trí">⋮⋮</span>':''}${i+1}</td>
+            <td style="${TD_STYLE} min-width:230px;"><b>${esc(x.name)}</b><div class="muted" style="font-size:11px;">Mã: ${esc(x.sku)}</div></td>
+            <td style="${TD_STYLE} white-space:nowrap;"><b>${fmtOptMoney(x.price)}</b></td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : fmtOptMoney(x.listedPrice)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${['staff','cashier'].includes(user.role) ? '<span class="muted">Ẩn</span>' : fmtOptMoney(x.cost)}</td>
+            <td style="${TD_STYLE} white-space:nowrap;" class="${x.stock<=x.min?'bad':''}">${x.stock} ${esc(x.unit)}</td>
             <td style="${TD_STYLE}" class="small">${x.note ? esc(x.note) : '<span class="muted">—</span>'}</td>
-            <td style="${TD_STYLE}">${x.origin ? `<span class="tag" style="background:#f0e8e0; color:#5c4638;">${esc(x.origin)}</span>` : '<span class="muted">—</span>'}</td>
+            <td style="${TD_STYLE} white-space:nowrap;">${x.origin ? `<span class="tag" style="background:#f0e8e0; color:#5c4638;">${esc(x.origin)}</span>` : '<span class="muted">—</span>'}</td>
             <td style="${TD_STYLE} white-space:nowrap;">${canEdit ? `
               <button class="secondary" onclick="editProduct(${x.id})">Sửa</button>
               <button class="secondary" style="margin-left:4px;background:#e4f4e9;color:#238267;" onclick="importProductStock(${x.id})">Nhập</button>
@@ -1484,8 +1608,8 @@ function serviceTabBody(canEdit){
     const items = db.services.filter(sv => groupOf(sv) === grp);
     const open = svcExpanded.has(grp);
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 5, onclick: `toggleFixedGroup('svc','${grp}')`,
-      actionHtml: canEdit ? `<button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
+    rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 5, canEdit, scope: 'svc', onclick: `toggleFixedGroup('svc','${grpJs}')`,
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('svc','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
     if (open) {
       rows += hdrRow(['STT','Tên dịch vụ','Giá bán','Giảm giá','Thành tiền','Thao tác']);
       if (items.length === 0) {
@@ -1493,9 +1617,10 @@ function serviceTabBody(canEdit){
       } else {
         items.forEach((x, i) => {
           const on = x.active !== false;
-          rows += `<tr style="${on ? '' : 'opacity:.55;'}">
-            <td style="${TD_STYLE} text-align:center;" class="muted small">${i+1}</td>
-            <td style="${TD_STYLE}"><b>${esc(x.name)}</b></td>
+          const svcDrag = canEdit ? `draggable="true" ondragstart="psDragStart(event,'item','svc',${x.id})" ondragover="psDragOver(event,'drag-over-row')" ondragleave="psDragLeave(event,'drag-over-row')" ondrop="psDropItem(event,'svc',${x.id})"` : '';
+          rows += `<tr ${svcDrag} style="${on ? '' : 'opacity:.55;'}">
+            <td style="${TD_STYLE} text-align:center; white-space:nowrap;" class="muted small">${canEdit?'<span class="drag-handle" title="Kéo thả đổi vị trí">⋮⋮</span>':''}${i+1}</td>
+            <td style="${TD_STYLE} min-width:220px;"><b>${esc(x.name)}</b></td>
             <td style="${TD_STYLE}">${money(x.price)}</td>
             <td style="${TD_STYLE}">${money(x.discount||0)}</td>
             <td style="${TD_STYLE}"><b>${money(priceAfterDiscount(x))}</b></td>
@@ -1529,8 +1654,8 @@ function treatmentTabBody(canEdit){
     const items = db.treatments.filter(t => t.group === grp);
     const open = trExpanded.has(grp);
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 6, onclick: `toggleFixedGroup('tr','${grp}')`,
-      actionHtml: canEdit ? `<button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
+    rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 6, canEdit, scope: 'tr', onclick: `toggleFixedGroup('tr','${grpJs}')`,
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('tr','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
     if (open) {
       rows += hdrRow(['STT','Tên liệu trình','Số buổi','Giá bán','Giảm giá','Thành tiền','Thao tác']);
       if (items.length === 0) {
@@ -1538,9 +1663,10 @@ function treatmentTabBody(canEdit){
       } else {
         items.forEach((x, i) => {
           const on = x.active !== false;
-          rows += `<tr style="${on ? '' : 'opacity:.55;'}">
-            <td style="${TD_STYLE} text-align:center;" class="muted small">${i+1}</td>
-            <td style="${TD_STYLE}"><b>${esc(x.name)}</b></td>
+          const trDrag = canEdit ? `draggable="true" ondragstart="psDragStart(event,'item','tr',${x.id})" ondragover="psDragOver(event,'drag-over-row')" ondragleave="psDragLeave(event,'drag-over-row')" ondrop="psDropItem(event,'tr',${x.id})"` : '';
+          rows += `<tr ${trDrag} style="${on ? '' : 'opacity:.55;'}">
+            <td style="${TD_STYLE} text-align:center; white-space:nowrap;" class="muted small">${canEdit?'<span class="drag-handle" title="Kéo thả đổi vị trí">⋮⋮</span>':''}${i+1}</td>
+            <td style="${TD_STYLE} min-width:220px;"><b>${esc(x.name)}</b></td>
             <td style="${TD_STYLE}">${x.sessions==null ? '<span class="muted">Không giới hạn</span>' : x.sessions + ' buổi'}</td>
             <td style="${TD_STYLE}">${money(x.price)}</td>
             <td style="${TD_STYLE}">${money(x.discount||0)}</td>
@@ -1838,7 +1964,7 @@ function customers(){
         <button onclick="editCustomer()">+ Thêm khách hàng</button>
       </div>
       <p class="hint" style="margin-top:-5px; margin-bottom:12px;">💡 <b>Mẹo:</b> Nhấp đúp vào dòng khách hàng bất kỳ để xem lịch sử mua hàng / chốt liệu trình và chỉnh sửa thông tin.</p>
-      ${table(['Mã KH','Họ tên','Điện thoại','NS sinh','Còn nợ','Ghi chú','Lần ghé / chốt đơn','Thao tác'], rows)}
+      ${table(['Mã KH','Họ tên','Điện thoại','NS sinh','Còn nợ','Ghi chú','Lần ghé / Mua hàng','Thao tác'], rows)}
     </div>`;
 
   if (hadFocus) {
@@ -2735,7 +2861,7 @@ function receiptHTML(s){
       <div class="money-row"><span>Phương thức: ${esc(s.payMethod||'Tiền mặt')}</span><b>Thanh toán ${money(s.paid||0)}</b></div>
       <div class="money-row total"><span>Còn lại</span><b>${money(s.debt||0)}</b></div>
     </div>
-    <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân<br><b>${esc(s.by||user.name)}</b></div></div>
+    <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân</div></div>
   </div>`;
 }
 
@@ -2773,7 +2899,7 @@ function debtReceiptHTML(s, opts){
       <div class="money-row total"><span>Thu lần này</span><b>${money(opts.amount)}</b></div>
       <div class="money-row total"><span>Còn nợ lại</span><b>${money(opts.remainingAfter)}</b></div>
     </div>
-    <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân<br><b>${esc(opts.by || user.name)}</b></div></div>
+    <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân</div></div>
   </div>`;
 }
 
@@ -3176,7 +3302,7 @@ db.appointments.forEach(a=>{
   }
 });
 
-let weekOffset=0, calMonthOffset=0, calView='month', calDay=isoLocal(new Date()),
+let weekOffset=0, calMonthOffset=0, calView='week', calDay=isoLocal(new Date()),
     calFilterStaff='', calFilterStatus='', calFilterQ='', calWaitFilterQ='', editAppointment=null;
 
 const CAL_HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
@@ -3441,7 +3567,7 @@ function calMonthView(){
 
   for(let i=0;i<startOffset;i++){
     const prevDate=new Date(y,m,i-startOffset+1);
-    cells+=`<div class="calmday off"><div class="calmday-top"><span class="dnum">${prevDate.getDate()}</span></div></div>`;
+    cells+=`<div class="calmday off"><div class="calmday-top"><span class="dnum">${prevDate.getDate()}/${prevDate.getMonth()+1}</span></div></div>`;
   }
   for(let d=1;d<=daysIn;d++){
     const dt=isoLocal(new Date(y,m,d));
@@ -3455,7 +3581,7 @@ function calMonthView(){
       ondrop="calDrop(event,'${dt}',null)"
       onclick="calPickDay('${dt}')">
       <div class="calmday-top">
-        <span class="dnum">${d}${items.length?` <span class="muted small">(${items.length})</span>`:''}</span>
+        <span class="dnum">${d}/${m+1}${items.length?` <span class="muted small">(${items.length})</span>`:''}</span>
         <button type="button" class="cal-add-btn" onclick="event.stopPropagation();calNew('${dt}','08:00')" title="Thêm lịch ngày ${fmtDateVN(dt)}">+</button>
       </div>
       ${cards}
@@ -4609,7 +4735,11 @@ let _sbLastUpdated = '';
 function sbSetBadge(txt){
   sbStatusText = txt;
   const el = $('#sbStatusBadge');
-  if(el) el.textContent = txt;
+  if(el){
+    const icon = txt.startsWith('☁️') ? '☁️' : txt.startsWith('⏳') ? '⏳' : txt.startsWith('⚠️') ? '⚠️' : '○';
+    const clean = txt.replace(/^[☁️⏳⚠️○]\s*/, '');
+    el.innerHTML = `<span>${icon}</span> <span class="sf-text">${esc(clean)}</span>`;
+  }
 }
 
 function sbSchedulePush(){
