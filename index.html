@@ -233,6 +233,8 @@ button:active{transform:scale(0.98)}
 .wait-item-title{font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 .wait-item-sub{font-size:12px;color:#5c4638;margin-top:3px}
 .wait-item-meta{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.wait-item{position:relative}
+.wait-del-mini{position:absolute;right:8px;bottom:8px;width:16px;height:16px;padding:0 !important;font-size:9px !important;line-height:1 !important;display:inline-flex;align-items:center;justify-content:center;border-radius:4px !important}
 /* ===== Phiếu in POS 80mm (Tối ưu sắc nét cho máy in nhiệt 203dpi) ===== */
 #printArea{display:none}
 .wait-hover-popover{position:fixed;z-index:9999;width:410px;max-width:calc(100vw - 24px);background:#fff;border:1.5px solid #d5e8dc;border-radius:12px;box-shadow:0 12px 32px rgba(45,32,22,.18);padding:10px;pointer-events:none}
@@ -4097,13 +4099,13 @@ function calendarPage(){
         <span class="tag" style="background:${col.bg};color:${col.text};font-weight:700;">Còn ${p.remaining}/${p.total} buổi</span>
       </div>
       <div class="wait-item-sub"><b>${esc(p.itemName)}</b></div>
-      <div class="wait-item-meta">
+      <div class="wait-item-meta" style="padding-right:22px;">
         <span>Mua ngày: ${fmtDateVN(p.purchasedAt)} · Chưa sắp lịch</span>
         <div style="display:flex;gap:4px;">
           <button type="button" class="secondary" style="padding:3px 8px;font-size:11px;" onclick="calScheduleFromPkg(${p.id})">+ Xếp lịch</button>
-          <button type="button" class="danger" style="padding:3px 7px;font-size:11px;" onclick="calDeletePkg(${p.id})" title="Xóa khỏi danh sách chờ">✕</button>
         </div>
       </div>
+      <button type="button" class="danger wait-del-mini" onclick="calDeletePkg(${p.id})" title="Xóa khỏi danh sách chờ">✕</button>
     </div>`;
   }).join('') : '<p class="muted small" style="text-align:center;padding:24px 10px;">Không có khách nào đang chờ sắp lịch.</p>';
 
@@ -4288,6 +4290,121 @@ function calNew(date, time, preset){
   });
 }
 
+function parseFollowUpOffset(rawText, baseIso){
+  const clean = String(rawText || '').trim();
+  if(!clean || !baseIso) return null;
+  const norm = vnNorm(clean);
+  const m = norm.match(/^(\d+)\s*([a-z]*)/);
+  if(!m) return null;
+  const num = Number(m[1]);
+  if(!(num > 0)) return null;
+  const unitRaw = (m[2] || '').trim();
+  let unit = 'day';
+  if(!unitRaw || unitRaw.startsWith('ngay') || unitRaw === 'ng' || unitRaw === 'd') unit = 'day';
+  else if(unitRaw.startsWith('tuan') || unitRaw === 'w') unit = 'week';
+  else if(unitRaw.startsWith('thang') || unitRaw === 'th' || unitRaw === 'm') unit = 'month';
+  else if(unitRaw.startsWith('nam') || unitRaw === 'y') unit = 'year';
+  else return null;
+
+  const d = new Date(baseIso + 'T12:00:00');
+  if(isNaN(d.getTime())) return null;
+  if(unit === 'day') d.setDate(d.getDate() + num);
+  else if(unit === 'week') d.setDate(d.getDate() + num * 7);
+  else if(unit === 'month'){
+    const origDay = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + num);
+    const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(origDay, maxDay));
+  } else if(unit === 'year'){
+    const origDay = d.getDate();
+    d.setDate(1);
+    d.setFullYear(d.getFullYear() + num);
+    const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(origDay, maxDay));
+  }
+  const unitVN = unit === 'day' ? 'ngày' : unit === 'week' ? 'tuần' : unit === 'month' ? 'tháng' : 'năm';
+  return { iso: isoLocal(d), cleanText: `${num} ${unitVN}` };
+}
+
+function updateFollowUpPreview(baseIso){
+  const inp = $('#followUpOffsetInp');
+  const prev = $('#followUpPreview');
+  if(!inp || !prev) return;
+  const res = parseFollowUpOffset(inp.value, baseIso);
+  if(!inp.value.trim()){
+    prev.innerHTML = '<span class="muted">Nhập số + đơn vị (VD: 10 ngày, 2 tuần, 3 tháng, 1 năm)</span>';
+    return;
+  }
+  if(!res){
+    prev.innerHTML = '<span class="bad">⚠️ Chưa hiểu định dạng. Hãy nhập dạng: <b>10 ngày</b>, <b>2 tuần</b>, <b>3 tháng</b>...</span>';
+    return;
+  }
+  const wd = ['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'][new Date(res.iso + 'T12:00:00').getDay()];
+  prev.innerHTML = `<span class="good">📅 Ngày tái khám dự kiến: <b>${wd}, ${fmtDateVN(res.iso)}</b> (cộng ${res.cleanText})</span>`;
+}
+
+function calFollowUpModal(aid){
+  const a = db.appointments.find(x => Number(x.id) === Number(aid));
+  if(!a) return;
+  const baseDate = a.date || isoLocal(new Date());
+  const svcName = calServiceName(a);
+  const custName = calPersonName(a);
+  const followSvc = `Lịch kiểm tra ${svcName}`;
+
+  modal('Đặt lịch tái khám', `
+    <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;">
+      <div>Khách hàng: <b>${esc(custName)}</b></div>
+      <div>Dịch vụ gốc: <b>${esc(svcName)}</b> · Ngày hẹn gốc: <b>${fmtDateVN(baseDate)}</b></div>
+      <div style="margin-top:4px;color:var(--green);">Nội dung lịch mới: <b>${esc(followSvc)}</b></div>
+    </div>
+    <div class="formgrid">
+      <div class="field">
+        <label>Thời gian tái khám sau <span style="color:#c24c50;">*</span></label>
+        <input id="followUpOffsetInp" name="followUpOffset" placeholder="VD: 10 ngày, 2 tuần, 3 tháng..." oninput="updateFollowUpPreview('${baseDate}')" required autofocus>
+      </div>
+      <div class="field">
+        <label>Giờ hẹn</label>
+        <input name="followUpTime" type="time" value="${esc(a.time || '09:00')}" required>
+      </div>
+    </div>
+    <div id="followUpPreview" class="small" style="margin-top:6px;"><span class="muted">Nhập số + đơn vị (VD: 10 ngày, 2 tuần, 3 tháng, 1 năm)</span></div>
+  `, 'Đặt lịch tái khám');
+
+  submitModal(t => {
+    const raw = val(t, 'followUpOffset');
+    const fTime = val(t, 'followUpTime') || a.time || '09:00';
+    const parsed = parseFollowUpOffset(raw, baseDate);
+    if(!parsed) throw Error('Vui lòng nhập thời gian hợp lệ (VD: 10 ngày, 2 tuần, 3 tháng, 1 năm)');
+
+    const newApt = {
+      id: id(),
+      customerId: a.customerId || null,
+      customerName: custName,
+      serviceName: followSvc,
+      date: parsed.iso,
+      time: fTime,
+      staff: a.staff || '',
+      status: 'booked',
+      session: 1,
+      total: 1,
+      note: `Tái khám sau ${parsed.cleanText} (từ lịch ${fmtDateVN(baseDate)})`,
+      packageId: null
+    };
+
+    const warn = calStaffConflict(newApt, null);
+    if(warn && !confirm('⚠️ Cảnh báo trùng giờ:\n' + warn + '\n\nBạn vẫn muốn đặt lịch tái khám này?')){
+      throw Error('Đã hủy để chọn lại giờ khác.');
+    }
+
+    db.appointments.push(newApt);
+    save();
+    setTimeout(() => {
+      alert(`Đã đặt lịch tái khám cho ${custName}:\n• ${followSvc}\n• Ngày ${fmtDateVN(parsed.iso)} lúc ${fmtTimeVN(fTime)}`);
+    }, 60);
+  });
+}
+
 function calEdit(aptId){
   const a=db.appointments.find(x=>x.id===Number(aptId));
   if(!a) return;
@@ -4405,7 +4522,7 @@ function calModal(a){
     <input type="hidden" id="calPackageId" value="${a.packageId||''}">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
       <button type="button" class="secondary" onclick="calPlan()">⚡ Tạo nhiều buổi tự động</button>
-      ${editAppointment?`<button type="button" class="secondary" onclick="calCopyRemind(${editAppointment})">📋 Copy nhắc lịch</button>`:''}
+      ${editAppointment?`<button type="button" class="secondary" onclick="calFollowUpModal(${editAppointment})">🔁 Tái khám</button>`:''}
       ${editAppointment && (a.status!=='done' || user.role==='owner' || user.username==='admin') ? `<button type="button" class="danger" onclick="calRemove()">🗑 Xóa lịch</button>` : (editAppointment && a.status==='done' ? `<span class="muted small" style="align-self:center;">🔒 Buổi đã hoàn thành: chỉ Chủ Spa / Admin mới được xóa</span>` : '')}
     </div>
   `, editAppointment?'Lưu thay đổi':'Lưu lịch hẹn');
