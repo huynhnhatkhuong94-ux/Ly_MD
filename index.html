@@ -236,6 +236,21 @@ button:active{transform:scale(0.98)}
 /* ===== Phiếu in POS 80mm (Tối ưu sắc nét cho máy in nhiệt 203dpi) ===== */
 #printArea{display:none}
 .wait-hover-popover{position:fixed;z-index:9999;width:410px;max-width:calc(100vw - 24px);background:#fff;border:1.5px solid #d5e8dc;border-radius:12px;box-shadow:0 12px 32px rgba(45,32,22,.18);padding:10px;pointer-events:none}
+.prepaid-bank-card{position:relative;overflow:hidden;border-radius:14px;padding:14px 16px;color:#fff;box-shadow:0 8px 20px rgba(22,78,63,.22);background:linear-gradient(135deg,#164e3f 0%,#238267 58%,#2f9e7f 100%);margin-top:4px;user-select:none}
+.prepaid-bank-card.empty{background:linear-gradient(135deg,#4f4842 0%,#6e655d 100%);box-shadow:0 6px 16px rgba(45,32,22,.16)}
+.prepaid-bank-card::after{content:"";position:absolute;right:-28px;top:-28px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.pbc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+.pbc-brand{font-weight:800;font-size:12.5px;letter-spacing:.6px;line-height:1.2}
+.pbc-sub{font-size:9.5px;letter-spacing:1.2px;opacity:.8;margin-top:2px}
+.pbc-chip-wrap{display:flex;align-items:center;gap:6px}
+.pbc-chip{width:28px;height:20px;border-radius:4px;background:linear-gradient(135deg,#f6d365 0%,#d4a24c 100%);border:1px solid rgba(255,255,255,.45);position:relative;flex-shrink:0}
+.pbc-chip::after{content:"";position:absolute;inset:4px 6px;border:1px solid rgba(110,75,20,.35);border-radius:2px}
+.pbc-status{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.18);letter-spacing:.4px;white-space:nowrap}
+.pbc-bal-lbl{font-size:10px;letter-spacing:.9px;opacity:.82;text-transform:uppercase}
+.pbc-bal-val{font-size:21px;font-weight:800;letter-spacing:.3px;margin:2px 0 12px}
+.pbc-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:11px;border-top:1px solid rgba(255,255,255,.16);padding-top:8px}
+.pbc-holder{font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbc-code{font-size:10px;opacity:.85;margin-top:1px}
 .receipt{width:80mm;margin:0 auto;font-family:Arial,Tahoma,"Segoe UI",sans-serif;font-size:13px;font-weight:600;color:#000 !important;line-height:1.45;-webkit-font-smoothing:none;text-rendering:geometricPrecision}
 .receipt *{color:#000 !important}
 .receipt h1{font-size:18px;font-weight:800;text-align:center;margin:0 0 3px;letter-spacing:.3px}
@@ -2377,7 +2392,6 @@ function editCustomer(i){
           <div id="dupPhoneWarn" class="small bad"></div>
         </div>
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value=""></div>
-        <div class="field full"><label>Ghi chú</label><input name="note" value=""></div>
       </div>
     `);
     submitModal(t => {
@@ -2385,7 +2399,7 @@ function editCustomer(i){
       if (!phone) throw Error('Vui lòng nhập số điện thoại khách hàng!');
       const dup = findDupPhone(phone, null);
       if (dup) throw Error(`Số điện thoại "${phone}" đã trùng với khách hàng ${dup.name} (${dup.code || ''}). Không thể thêm trùng!`);
-      const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: val(t, 'note'), prepaidBalance: 0 };
+      const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: '', prepaidBalance: 0 };
       const nc={ id: id(), code: nextCustomerCode(), ...v }; db.customers.push(nc);
     });
     return;
@@ -2489,9 +2503,34 @@ function editCustomer(i){
           <div id="dupPhoneWarn" class="small bad"></div>
         </div>
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value="${esc(x.birthYear||'')}"></div>
-        <div class="field"><label>Ghi chú</label><input name="note" value="${esc(x.note)}"></div>
         <div class="field"><label>Công nợ hiện tại</label><input value="${money(customerDebt(x.name))}" disabled></div>
-        <div class="field"><label>Thẻ trả trước hiện tại</label><input value="${money(x.prepaidBalance||0)}" style="font-weight:700;color:${Number(x.prepaidBalance||0)>0?'var(--green)':'inherit'};" disabled></div>
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <label style="margin:0;">Thẻ trả trước hiện tại</label>
+            <button type="button" style="padding:3px 9px;font-size:11px;background:#238267;" onclick="closeModal();openPrepaidTopupModal(${x.id})">+ Nạp tiền</button>
+          </div>
+          <div class="prepaid-bank-card ${Number(x.prepaidBalance||0)>0?'':'empty'}">
+            <div class="pbc-top">
+              <div>
+                <div class="pbc-brand">✦ ${esc((db.shopInfo&&db.shopInfo.name)||'LYMD BEAUTY')}</div>
+                <div class="pbc-sub">PREPAID CARD</div>
+              </div>
+              <div class="pbc-chip-wrap">
+                <span class="pbc-status">${Number(x.prepaidBalance||0)>0?'ĐANG HOẠT ĐỘNG':'CHƯA NẠP'}</span>
+                <div class="pbc-chip"></div>
+              </div>
+            </div>
+            <div class="pbc-bal-lbl">Số dư khả dụng</div>
+            <div class="pbc-bal-val">${money(x.prepaidBalance||0)}</div>
+            <div class="pbc-foot">
+              <div style="min-width:0;">
+                <div class="pbc-holder">${esc(x.name)}</div>
+                <div class="pbc-code">${esc(x.code||('KH-'+String(x.id).padStart(5,'0')))}</div>
+              </div>
+              <div style="text-align:right;white-space:nowrap;opacity:.9;">${esc(x.phone||'Chưa có SĐT')}</div>
+            </div>
+          </div>
+        </div>
       </div>
       <div style="grid-column: 2 / -1;">
         <div class="cust-history-pair" style="margin-bottom:10px;">
@@ -2510,7 +2549,7 @@ function editCustomer(i){
     const phone = val(t, 'phone').trim();
     const dup = findDupPhone(phone, x.id);
     if (dup) throw Error(`Số điện thoại "${phone}" đã trùng với khách hàng ${dup.name} (${dup.code || ''}). Vui lòng kiểm tra lại!`);
-    const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: val(t, 'note') };
+    const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear') };
     Object.assign(x, v);
   });
 }
@@ -3990,12 +4029,12 @@ function cancelWaitPopover(){
 }
 function scheduleWaitPopover(pkgId, custId, el){
   cancelWaitPopover();
-  _waitHoverTimer = setTimeout(() => showWaitPopover(pkgId, custId, el), 2000);
+  _waitHoverTimer = setTimeout(() => showWaitPopover(pkgId, custId, el), 1000);
 }
 function showWaitPopover(pkgId, custId, el){
   const pop = $('#waitHoverPopover');
   if(!pop || !el || !document.body.contains(el)) return;
-  const pkg = (db.purchasedPackages || []).find(p => Number(p.id) === Number(pkgId));
+  const pkg = (db.purchasedPackages || []).find(p => String(p.id) === String(pkgId) || Number(p.id) === Number(pkgId));
   if(!pkg) return;
   pop.innerHTML = renderPkgProgressCard(pkg, custId, { hideRefund: true });
   pop.style.display = 'block';
@@ -4052,7 +4091,7 @@ function calendarPage(){
 
   const waitHtml = waitList.length ? waitList.map(p=>{
     const col = customerColor(p.customerId, p.customerName);
-    return `<div class="wait-item" style="border-left-color:${col.border};background:${col.bg}55;" draggable="true" onmouseenter="scheduleWaitPopover(${p.id}, ${p.customerId||'null'}, this)" onmouseleave="cancelWaitPopover()" onmousedown="cancelWaitPopover()" ondragstart="cancelWaitPopover();calDragStart(event,'pkg',${p.id})">
+    return `<div class="wait-item" style="border-left-color:${col.border};background:${col.bg}55;" draggable="true" data-pkg-id="${esc(p.id)}" data-cust-id="${esc(p.customerId||'')}" onmouseenter="scheduleWaitPopover(this.dataset.pkgId, this.dataset.custId, this)" onmouseleave="cancelWaitPopover()" onmousedown="cancelWaitPopover()" ondragstart="cancelWaitPopover();calDragStart(event,'pkg',${p.id})">
       <div class="wait-item-title">
         <span>${esc(p.customerName)}</span>
         <span class="tag" style="background:${col.bg};color:${col.text};font-weight:700;">Còn ${p.remaining}/${p.total} buổi</span>
