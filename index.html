@@ -235,6 +235,7 @@ button:active{transform:scale(0.98)}
 .wait-item-meta{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
 /* ===== Phiếu in POS 80mm (Tối ưu sắc nét cho máy in nhiệt 203dpi) ===== */
 #printArea{display:none}
+.wait-hover-popover{position:fixed;z-index:9999;width:410px;max-width:calc(100vw - 24px);background:#fff;border:1.5px solid #d5e8dc;border-radius:12px;box-shadow:0 12px 32px rgba(45,32,22,.18);padding:10px;pointer-events:none}
 .receipt{width:80mm;margin:0 auto;font-family:Arial,Tahoma,"Segoe UI",sans-serif;font-size:13px;font-weight:600;color:#000 !important;line-height:1.45;-webkit-font-smoothing:none;text-rendering:geometricPrecision}
 .receipt *{color:#000 !important}
 .receipt h1{font-size:18px;font-weight:800;text-align:center;margin:0 0 3px;letter-spacing:.3px}
@@ -256,7 +257,7 @@ button:active{transform:scale(0.98)}
 @page{size:80mm auto;margin:2mm}
 @media print{
   body{background:#fff !important;margin:0 !important}
-  #app,#modalRoot{display:none !important}
+  #app,#modalRoot,#waitHoverPopover{display:none !important}
   #printArea{display:block !important;width:100%}
   .receipt{width:100%;max-width:76mm;margin:0 auto}
 }
@@ -266,6 +267,7 @@ button:active{transform:scale(0.98)}
 <div id="app"></div>
 <div id="modalRoot"></div>
 <div id="printArea"></div>
+<div id="waitHoverPopover" class="wait-hover-popover" style="display:none;"></div>
 
 <script>
 'use strict';
@@ -477,7 +479,7 @@ const initial=()=>({
   sales:[],stockMoves:[],expenses:[],nextId:200,
   permissions:{
     manager:['dashboard','customers','sales','calendar','products_services','manuals','finance','ai_consultant'],
-    staff:['calendar','customers','products_services','manuals','ai_consultant'],
+    staff:['dashboard','calendar','customers','products_services','manuals','ai_consultant'],
     cashier:['customers','sales','products_services','manuals','ai_consultant']
   }
 });
@@ -577,6 +579,12 @@ if(db && db.permissions){
       if(r==='manager' && !db.permissions[r].includes('payroll')) db.permissions[r].push('payroll');
     }
   });
+  if(!db._staffDashMigratedV1){
+    db._staffDashMigratedV1 = true;
+    if(db.permissions.staff && !db.permissions.staff.includes('dashboard')){
+      db.permissions.staff.unshift('dashboard');
+    }
+  }
 }
 // Thông tin cửa hàng cho phiếu in
 if(!db.shopInfo) db.shopInfo={name:'LYMD BEAUTY',address:'196 Quốc lộ 20, Đức Trọng, Lâm Đồng',phone:'0785495495',website:''};
@@ -615,7 +623,7 @@ const saleStatusLabel=s=>({paid:'Đã thanh toán',partial:'Trả trước · c�
 const saleStatusClass=s=>({paid:'st-paid',partial:'st-partial',debt:'st-debt'}[saleStatus(s)]);
 const customerDebt=name=>db.sales.filter(s=>s.customer&&s.customer.toLowerCase().trim()===String(name||'').toLowerCase().trim()).reduce((sum,s)=>sum+Number(s.debt||0),0);
 
-let user=null, view='dashboard', cart=[], saleType='product', sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='Khách lẻ', saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null;
+let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='Khách lẻ', saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null;
 
 const effectivePrice = p => {
   const pr = Number(p.price);
@@ -833,7 +841,7 @@ function render(){
   (pageRouter[view] || dashboard)();
 }
 
-function go(k){if(!allowed(k))return;view=k;cart=[];saleCustomerValue='Khách lẻ';saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;render()}
+function go(k){if(!allowed(k))return;cancelWaitPopover();prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='Khách lẻ';saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;render()}
 function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
 
 let dashYear = new Date().getFullYear();
@@ -1110,6 +1118,52 @@ function dashboard(){
   const waitPkgs = unscheduledPackages();
 
   const periodLabel = dashMonth === 'all' ? `Cả năm ${dashYear}` : `Tháng ${dashMonth}/${dashYear}`;
+
+  const isStaffDash = user && user.role === 'staff';
+  if (isStaffDash) {
+    $('#content').innerHTML = `
+      <div class="dash-bar">
+        <div>
+          <b style="font-size:16px;color:#5c4638;">📊 Tổng quan công việc: ${periodLabel}</b>
+          <div class="muted small">Theo dõi lịch hẹn, tồn kho và gói liệu trình đang chờ sắp lịch</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(-1)">← Kỳ trước</button>
+          <select style="width:auto;min-width:110px;padding:7px 10px;" onchange="dashYear=Number(this.value);dashboard()">
+            ${years.map(y=>`<option value="${y}" ${Number(dashYear)===y?'selected':''}>Năm ${y}</option>`).join('')}
+          </select>
+          <select style="width:auto;min-width:130px;padding:7px 10px;" onchange="dashMonth=this.value==='all'?'all':Number(this.value);dashboard()">
+            <option value="all" ${dashMonth==='all'?'selected':''}>Cả năm (T1–T12)</option>
+            ${Array.from({length:12},(_,i)=>i+1).map(m=>`<option value="${m}" ${Number(dashMonth)===m?'selected':''}>Tháng ${m}</option>`).join('')}
+          </select>
+          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(1)">Kỳ sau →</button>
+          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashYear=new Date().getFullYear();dashMonth=new Date().getMonth()+1;dashboard()">Tháng này</button>
+        </div>
+      </div>
+
+      <div class="dash-kpis">
+        <div class="kpi-card blue" style="cursor:pointer;" onclick="go('calendar')" title="Bấm để mở Lịch hẹn">
+          <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>📅 ${aptRate}% hoàn thành</span></div>
+          <div class="kpi-val">${aptDone} / ${aptTotal} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
+          <div class="kpi-sub">Đang chờ sắp lịch: <b>${waitPkgs.length}</b> gói liệu trình</div>
+        </div>
+        <div class="kpi-card purple" style="cursor:pointer;" onclick="go('products_services')">
+          <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>👥 ${db.customers.length} khách</span></div>
+          <div class="kpi-val ${lowProducts.length?'bad':'good'}">${lowProducts.length} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
+          <div class="kpi-sub">Tổng mặt hàng: ${db.products.length} SP · ${db.services.length} DV · ${db.treatments.length} LT</div>
+        </div>
+      </div>
+
+      <div class="box" style="margin-top:14px;">
+        <h2>⚠️ Cảnh báo Kho & Lịch chờ</h2>
+        <h3 style="margin-bottom:8px;color:#c24c50;">Sản phẩm tồn thấp (${lowProducts.length})</h3>
+        ${lowProducts.slice(0,5).map(x=>`<div class="line" style="margin:5px 0;"><span>${esc(x.name)}</span><b class="bad">Còn ${x.stock} ${esc(x.unit)}</b></div>`).join('')||'<p class="muted small">Kho hàng đang ổn định.</p>'}
+        <h3 style="margin:14px 0 8px;color:#8f654c;">Gói liệu trình chờ sắp lịch (${waitPkgs.length})</h3>
+        ${waitPkgs.slice(0,5).map(p=>`<div class="line" style="margin:5px 0;font-size:12.5px;"><span><b>${esc(p.customerName)}</b> — ${esc(p.itemName)}</span><span class="tag" style="font-weight:700;">Còn ${p.remaining}/${p.total}</span></div>`).join('')||'<p class="muted small">Không có gói nào chờ sắp lịch.</p>'}
+      </div>
+    `;
+    return;
+  }
 
   $('#content').innerHTML = `
     <div class="dash-bar">
@@ -2010,6 +2064,7 @@ function customers(){
       <td>${visitBadge}</td>
       <td style="white-space:nowrap;" onclick="event.stopPropagation()">
         <button class="secondary" onclick="editCustomer(${x.id})">Sửa</button>
+        <button style="background:#238267;" onclick="openPrepaidTopupModal(${x.id})">Nạp tiền</button>
         <button class="danger" onclick="deleteCustomer(${x.id})">Xóa</button>
       </td>
     </tr>`;
@@ -2040,6 +2095,143 @@ function customers(){
     const inp = $('#customerSearchInput');
     if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
   }
+}
+
+function openPrepaidTopupModal(cid){
+  const cust = db.customers.find(c => Number(c.id) === Number(cid));
+  if(!cust) return;
+  const curBal = Number(cust.prepaidBalance || 0);
+  modal('Nạp tiền thẻ trả trước', `
+    <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;">
+      <div>Khách hàng: <b>${esc(cust.name)}</b> <span class="muted small">(${esc(cust.code || ('KH-'+String(cust.id).padStart(5,'0')))})</span></div>
+      <div>Số dư thẻ hiện tại: <b style="color:var(--green);">${money(curBal)}</b></div>
+    </div>
+    <div class="field">
+      <label>Số tiền nạp (đ) <span style="color:#c24c50;">*</span></label>
+      <input name="topupAmount" type="text" inputmode="numeric" value="" oninput="onMoneyInput(this)" placeholder="Nhập số tiền khách nạp..." required autofocus>
+    </div>
+    <div class="field">
+      <label>Phương thức thanh toán</label>
+      <select name="topupMethod">
+        <option value="Tiền mặt">Tiền mặt</option>
+        <option value="Chuyển khoản">Chuyển khoản</option>
+      </select>
+    </div>
+    <p class="hint" style="margin-top:8px;">💡 Sau khi bấm xác nhận, hệ thống sẽ chuyển sang tab <b>Bán hàng</b> để in hóa đơn nạp thẻ riêng; xác nhận in xong tiền sẽ tự động cộng vào thẻ trả trước của khách.</p>
+  `, 'Xác nhận');
+
+  submitModal(t => {
+    const amt = parseMoney(val(t, 'topupAmount'));
+    const method = val(t, 'topupMethod') || 'Tiền mặt';
+    if(!(amt > 0)) throw Error('Số tiền nạp phải lớn hơn 0');
+    prepaidTopupDraft = {
+      customerId: cust.id,
+      amount: amt,
+      method
+    };
+  });
+
+  const prevSubmit = $('#modalForm').onsubmit;
+  $('#modalForm').onsubmit = e => {
+    prevSubmit(e);
+    if(!$('#modalRoot').innerHTML && prepaidTopupDraft){
+      debtCollectSaleId = null;
+      view = 'sales';
+      render();
+    }
+  };
+}
+
+function exitPrepaidTopupMode(){
+  prepaidTopupDraft = null;
+  sales();
+}
+
+function prepaidTopupReceiptHTML(info){
+  const shop = db.shopInfo || {};
+  const ns = info.birthYear ? ` · NS: ${esc(info.birthYear)}` : '';
+  return `<div class="receipt">
+    <h1>${esc(shop.name || 'LYMD BEAUTY')}</h1>
+    <p class="rsub">${esc(shop.address || '')}</p>
+    <p class="rsub">ĐT: ${esc(shop.phone || '')}${shop.website ? (' · ' + esc(shop.website)) : ''}</p>
+    <div class="rtitle">Hóa đơn nạp thẻ trả trước</div>
+    <p class="rmeta">Ngày in: ${date(info.at)}</p>
+    <p class="rmeta">Mã phiếu: ${esc(info.code)}</p>
+    <p class="rmeta">KH: ${esc(info.customerName)}${info.customerCode ? (' · ' + esc(info.customerCode)) : ''}${ns}</p>
+    ${info.phone ? `<p class="rmeta">SĐT: ${esc(info.phone)}</p>` : ''}
+    <div class="rtot" style="margin-top:10px;">
+      <div class="money-row"><span>Số dư trước khi nạp</span><b>${money(info.prevBalance)}</b></div>
+      <div class="money-row"><span>Số tiền nạp lần này</span><b>+${money(info.amount)}</b></div>
+      <div class="money-row"><span>Phương thức thanh toán</span><b>${esc(info.method)}</b></div>
+      <div class="money-row total"><span>Số dư thẻ sau khi nạp</span><b>${money(info.newBalance)}</b></div>
+    </div>
+    <p class="rsub" style="margin-top:10px;font-style:italic;">Số dư thẻ trả trước dùng để thanh toán dịch vụ, liệu trình &amp; mỹ phẩm tại Spa.</p>
+    <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân</div></div>
+  </div>`;
+}
+
+function confirmAndPrintPrepaidTopup(){
+  if(!prepaidTopupDraft) return;
+  const cust = db.customers.find(c => Number(c.id) === Number(prepaidTopupDraft.customerId));
+  if(!cust){
+    alert('Không tìm thấy thông tin khách hàng!');
+    prepaidTopupDraft = null;
+    sales();
+    return;
+  }
+  const amt = Number(prepaidTopupDraft.amount || 0);
+  if(!(amt > 0)) return;
+  const method = prepaidTopupDraft.method || 'Tiền mặt';
+  const prevBalance = Number(cust.prepaidBalance || 0);
+  const newBalance = prevBalance + amt;
+  const topupCode = 'NT-' + String(id()).padStart(4, '0');
+  const nowIso = today();
+
+  cust.prepaidBalance = newBalance;
+
+  if(!Array.isArray(db.prepaidTopups)) db.prepaidTopups = [];
+  db.prepaidTopups.push({
+    id: id(),
+    code: topupCode,
+    customerId: cust.id,
+    customerName: cust.name,
+    prevBalance,
+    amount: amt,
+    newBalance,
+    method,
+    at: nowIso,
+    by: user ? user.name : 'Hệ thống'
+  });
+
+  db.expenses.push({
+    id: id(),
+    at: nowIso,
+    type: 'income',
+    category: 'Nạp thẻ trả trước',
+    method,
+    note: `Nạp thẻ trả trước ${topupCode} — ${cust.name} (${cust.code || ('KH-'+String(cust.id).padStart(5,'0'))})`,
+    amount: amt,
+    by: user ? user.name : 'Hệ thống'
+  });
+
+  const receiptData = {
+    code: topupCode,
+    at: nowIso,
+    customerName: cust.name,
+    customerCode: cust.code || ('KH-' + String(cust.id).padStart(5, '0')),
+    phone: cust.phone || '',
+    birthYear: cust.birthYear || '',
+    prevBalance,
+    amount: amt,
+    newBalance,
+    method
+  };
+
+  prepaidTopupDraft = null;
+  save();
+  sales();
+  $('#printArea').innerHTML = prepaidTopupReceiptHTML(receiptData);
+  setTimeout(() => window.print(), 100);
 }
 
 function refundPackageModal(pkgId, custId){
@@ -2114,7 +2306,7 @@ function refundPackageModal(pkgId, custId){
   };
 }
 
-function renderPkgProgressCard(pkg, custId){
+function renderPkgProgressCard(pkg, custId, opts = {}){
   const total = Math.max(Number(pkg.totalSessions || 1), 1);
   const apts = (db.appointments || [])
     .filter(a => a.status !== 'cancel' && Number(a.packageId) === Number(pkg.id))
@@ -2138,7 +2330,7 @@ function renderPkgProgressCard(pkg, custId){
     }
   }
 
-  const canRefund = !isRefunded && doneCount < total;
+  const canRefund = !opts.hideRefund && !isRefunded && doneCount < total;
 
   return `
     <div style="background:${isRefunded?'#fff8f8':'#f9fcf9'}; border:1px solid ${isRefunded?'#f0d5d5':'#d5e8dc'}; border-radius:9px; padding:10px; margin-bottom:8px;">
@@ -2180,8 +2372,8 @@ function editCustomer(i){
           </select>
         </div>
         <div class="field">
-          <label>Số điện thoại</label>
-          <input name="phone" value="" oninput="const w=$('#dupPhoneWarn');if(w){const p=this.value.replace(/\s+/g,'').trim();const d=p?db.customers.find(c=>String(c.phone||'').replace(/\s+/g,'').trim()===p):null;w.textContent=d?'⚠️ SĐT này đã tồn tại: '+d.name+' ('+(d.code||'')+')':'';}">
+          <label>Số điện thoại <span style="color:#c24c50;">*</span></label>
+          <input name="phone" value="" required placeholder="Bắt buộc nhập SĐT..." oninput="const w=$('#dupPhoneWarn');if(w){const p=this.value.replace(/\s+/g,'').trim();const d=p?db.customers.find(c=>String(c.phone||'').replace(/\s+/g,'').trim()===p):null;w.textContent=d?'⚠️ SĐT này đã tồn tại: '+d.name+' ('+(d.code||'')+')':'';}">
           <div id="dupPhoneWarn" class="small bad"></div>
         </div>
         <div class="field"><label>Năm sinh (NS)</label><input name="birthYear" type="number" min="1900" max="2026" value=""></div>
@@ -2190,6 +2382,7 @@ function editCustomer(i){
     `);
     submitModal(t => {
       const phone = val(t, 'phone').trim();
+      if (!phone) throw Error('Vui lòng nhập số điện thoại khách hàng!');
       const dup = findDupPhone(phone, null);
       if (dup) throw Error(`Số điện thoại "${phone}" đã trùng với khách hàng ${dup.name} (${dup.code || ''}). Không thể thêm trùng!`);
       const v = { name: val(t, 'name').trim(), gender: val(t, 'gender'), phone, birthYear: val(t, 'birthYear'), note: val(t, 'note'), prepaidBalance: 0 };
@@ -2599,6 +2792,55 @@ function submitDebtCollectOnSales(sid){
 }
 
 function sales(){
+  if(prepaidTopupDraft){
+    const cust = db.customers.find(c => Number(c.id) === Number(prepaidTopupDraft.customerId));
+    if(cust){
+      const prevBal = Number(cust.prepaidBalance || 0);
+      const amt = Number(prepaidTopupDraft.amount || 0);
+      const newBal = prevBal + amt;
+      const method = prepaidTopupDraft.method || 'Tiền mặt';
+      $('#content').innerHTML = `
+        <div class="two" style="margin-top:0">
+          <div class="box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <h2 style="margin:0;">💳 Hóa Đơn Nạp Thẻ Trả Trước</h2>
+              <button type="button" class="secondary" onclick="exitPrepaidTopupMode()">← Tạo hóa đơn mới</button>
+            </div>
+            <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:14px;margin-bottom:14px;">
+              <div class="money-row"><span>Khách hàng</span><b>${esc(cust.name)} (${esc(cust.code || ('KH-'+String(cust.id).padStart(5,'0')))})</b></div>
+              <div class="money-row"><span>Số điện thoại</span><b>${esc(cust.phone || '—')}</b></div>
+              <div class="money-row"><span>Số dư hiện tại</span><b>${money(prevBal)}</b></div>
+              <div class="money-row"><span>Số tiền nạp thêm</span><b class="good">+${money(amt)}</b></div>
+              <div class="money-row"><span>Phương thức thanh toán</span><b>${esc(method)}</b></div>
+              <div class="money-row total"><span>Số dư sau khi nạp</span><b style="color:var(--green);">${money(newBal)}</b></div>
+            </div>
+            <p class="hint">⚠️ Tiền chưa được cộng vào thẻ cho đến khi bạn bấm <b>Xác nhận &amp; In hóa đơn nạp thẻ</b> ở khung bên phải.</p>
+          </div>
+
+          <div class="box">
+            <h2>Xác nhận &amp; In hóa đơn nạp thẻ</h2>
+            <div style="background:#fffdf9;border:1px dashed #d6c5b3;border-radius:10px;padding:14px;margin-bottom:14px;font-size:13px;">
+              <div style="text-align:center;font-weight:800;font-size:15px;margin-bottom:4px;">${esc((db.shopInfo&&db.shopInfo.name)||'LYMD BEAUTY')}</div>
+              <div style="text-align:center;font-weight:700;text-transform:uppercase;color:var(--gold);margin-bottom:10px;">HÓA ĐƠN NẠP THẺ TRẢ TRƯỚC</div>
+              <div class="money-row"><span>Khách hàng</span><b>${esc(cust.name)}</b></div>
+              <div class="money-row"><span>Số dư trước nạp</span><b>${money(prevBal)}</b></div>
+              <div class="money-row"><span>Số tiền nạp</span><b class="good">+${money(amt)}</b></div>
+              <div class="money-row"><span>Thanh toán</span><b>${esc(method)}</b></div>
+              <div class="money-row total"><span>Số dư sau nạp</span><b>${money(newBal)}</b></div>
+              <div class="muted small" style="margin-top:8px;font-style:italic;text-align:center;">Số dư thẻ trả trước dùng để thanh toán dịch vụ, liệu trình &amp; mỹ phẩm tại Spa.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" style="flex:1;background:#238267;padding:11px 16px;font-size:14px;" onclick="confirmAndPrintPrepaidTopup()">🖨️ Xác nhận &amp; In hóa đơn nạp thẻ</button>
+              <button type="button" class="secondary" onclick="exitPrepaidTopupMode()">Hủy</button>
+            </div>
+          </div>
+        </div>`;
+      return;
+    } else {
+      prepaidTopupDraft = null;
+    }
+  }
+
   if(debtCollectSaleId){
     const s = db.sales.find(x => x.id === Number(debtCollectSaleId));
     if(s && Number(s.debt||0) > 0){
@@ -3740,7 +3982,37 @@ function calCardHtml(a, compact=false){
   </div>`;
 }
 
+let _waitHoverTimer = null;
+function cancelWaitPopover(){
+  if(_waitHoverTimer){ clearTimeout(_waitHoverTimer); _waitHoverTimer = null; }
+  const pop = $('#waitHoverPopover');
+  if(pop){ pop.style.display = 'none'; pop.innerHTML = ''; }
+}
+function scheduleWaitPopover(pkgId, custId, el){
+  cancelWaitPopover();
+  _waitHoverTimer = setTimeout(() => showWaitPopover(pkgId, custId, el), 2000);
+}
+function showWaitPopover(pkgId, custId, el){
+  const pop = $('#waitHoverPopover');
+  if(!pop || !el || !document.body.contains(el)) return;
+  const pkg = (db.purchasedPackages || []).find(p => Number(p.id) === Number(pkgId));
+  if(!pkg) return;
+  pop.innerHTML = renderPkgProgressCard(pkg, custId, { hideRefund: true });
+  pop.style.display = 'block';
+  const rect = el.getBoundingClientRect();
+  const popW = pop.offsetWidth || 410;
+  const popH = pop.offsetHeight || 220;
+  let left = rect.left - popW - 14;
+  if(left < 12) left = Math.min(rect.right + 14, window.innerWidth - popW - 12);
+  let top = rect.top;
+  if(top + popH > window.innerHeight - 12) top = Math.max(12, window.innerHeight - popH - 12);
+  if(top < 12) top = 12;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
 function calendarPage(){
+  cancelWaitPopover();
   const tabs=[['month','Tháng'],['week','Tuần'],['day','Ngày']];
   let navLeft='', navTitle='', navRight='';
 
@@ -3780,7 +4052,7 @@ function calendarPage(){
 
   const waitHtml = waitList.length ? waitList.map(p=>{
     const col = customerColor(p.customerId, p.customerName);
-    return `<div class="wait-item" style="border-left-color:${col.border};background:${col.bg}55;" draggable="true" ondragstart="calDragStart(event,'pkg',${p.id})">
+    return `<div class="wait-item" style="border-left-color:${col.border};background:${col.bg}55;" draggable="true" onmouseenter="scheduleWaitPopover(${p.id}, ${p.customerId||'null'}, this)" onmouseleave="cancelWaitPopover()" onmousedown="cancelWaitPopover()" ondragstart="cancelWaitPopover();calDragStart(event,'pkg',${p.id})">
       <div class="wait-item-title">
         <span>${esc(p.customerName)}</span>
         <span class="tag" style="background:${col.bg};color:${col.text};font-weight:700;">Còn ${p.remaining}/${p.total} buổi</span>
