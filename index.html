@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
   if (window.pdfjsLib) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -1349,7 +1350,7 @@ function importProductStock(pid) {
     </div>
     <div class="field">
       <label>Số lượng nhập thêm (${esc(p.unit)})</label>
-      <input name="qty" type="number" min="1" step="1" value="1" required autofocus>
+      <input name="qty" type="number" min="1" step="1" value="" placeholder="Nhập SL..." required autofocus>
     </div>
     <div class="field">
       <label>Ghi chú nhập hàng (tùy chọn)</label>
@@ -1809,7 +1810,13 @@ function productsAndServicesPage(){
   else body = productTabBody(canEdit);
   $('#content').innerHTML = `
     <div class="box">
-      <div class="toolbar"><h2 style="margin:0;">Liệu trình, Dịch vụ & Sản phẩm</h2></div>
+      <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;">Liệu trình, Dịch vụ & Sản phẩm</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          ${canEdit ? `<input type="file" id="psExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCatalogExcel(this)"><button type="button" class="secondary" onclick="$('#psExcelInput').click()">📥 Nạp Excel</button>` : ''}
+          <button type="button" class="secondary" onclick="exportCatalogExcel()">📤 Xuất Excel</button>
+        </div>
+      </div>
       <div style="margin-top:14px;">${prodTabsBar()}<div style="padding-top:4px;">${body}</div></div>
     </div>`;
 }
@@ -1844,10 +1851,10 @@ function editService(i, defaultGroup){
   modal(i?'Sửa dịch vụ':'Thêm dịch vụ',`<div class="formgrid">
     <div class="field full"><label>Nhóm dịch vụ</label><select name="group">${groupOpts}</select></div>
     ${f('Tên dịch vụ','name',x.name)}
-    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)||'0'}" oninput="onMoneyInput(this)" required></div>
-    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
-    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${fmtMoneyStr(x.consumableCost??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
-    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${fmtMoneyStr(x.commissionPerSession??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${x.price?fmtMoneyStr(x.price):''}" placeholder="0" oninput="onMoneyInput(this)" required></div>
+    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${x.discount?fmtMoneyStr(x.discount):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${x.consumableCost?fmtMoneyStr(x.consumableCost):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${x.commissionPerSession?fmtMoneyStr(x.commissionPerSession):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
     <div class="field"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div>
   </div>`);
   bindPriceTotal();
@@ -1878,10 +1885,10 @@ function editTreatment(i, defaultGroup){
     <div class="field full"><label>Nhóm</label><select name="group">${groupOpts}</select></div>
     ${f('Tên liệu trình','name',x.name)}
     ${f('Số buổi (để trống nếu không giới hạn)','sessions',x.sessions??'','number','min="0"')}
-    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${fmtMoneyStr(x.price)||'0'}" oninput="onMoneyInput(this)" required></div>
-    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${fmtMoneyStr(x.discount??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
-    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${fmtMoneyStr(x.consumableCost??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
-    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${fmtMoneyStr(x.commissionPerSession??0)||'0'}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${x.price?fmtMoneyStr(x.price):''}" placeholder="0" oninput="onMoneyInput(this)" required></div>
+    <div class="field"><label>Giảm giá (đ)</label><input name="discount" type="text" inputmode="numeric" value="${x.discount?fmtMoneyStr(x.discount):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Tiêu hao (đ)</label><input name="consumableCost" type="text" inputmode="numeric" value="${x.consumableCost?fmtMoneyStr(x.consumableCost):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
+    <div class="field"><label>Hoa hồng / buổi (đ)</label><input name="commissionPerSession" type="text" inputmode="numeric" value="${x.commissionPerSession?fmtMoneyStr(x.commissionPerSession):''}" oninput="onMoneyInput(this)" placeholder="0"></div>
     <div class="field full"><label>Thành tiền (đ)</label><input name="total" type="text" readonly value="${money(priceAfterDiscount(x))}" style="background:#f6efe7; font-weight:700; color:#8a5a2b; cursor:default;"></div>
   </div>`);
   bindPriceTotal();
@@ -1982,8 +1989,8 @@ function editProduct(i, defaultGroup){
         <div class="field"><label>Giá bán (đ)</label><input name="price" type="text" inputmode="numeric" value="${x.price==='?'?'?':esc(fmtMoneyStr(x.price))}" oninput="if(this.value.trim()!=='?')onMoneyInput(this)" placeholder="Để trống nếu chưa có"></div>
         <div class="field"><label>Giá niêm yết (đ)</label><input name="listedPrice" type="text" inputmode="numeric" value="${esc(fmtMoneyStr(x.listedPrice))}" oninput="onMoneyInput(this)"></div>
         <div class="field"><label>Giá nhập (đ)</label><input name="cost" type="text" inputmode="numeric" value="${esc(fmtMoneyStr(x.cost))}" oninput="onMoneyInput(this)"></div>
-        ${f('Tồn kho','stock',x.stock??0,'number','min="0"')}
-        ${f('Cảnh báo dưới số lượng','min',x.min,'number','min="0"')}
+        ${f('Tồn kho','stock',i?(x.stock??''):'','number','min="0" placeholder="0"')}
+        ${f('Cảnh báo dưới số lượng','min',i?(x.min??''):'','number','min="0" placeholder="0"')}
         <div class="field full"><label>Ghi chú</label><input name="note" value="${esc(x.note||'')}" placeholder="VD: Giá rẻ, hàng hot..."></div>
       </div>
     </div>
@@ -2102,7 +2109,12 @@ function customers(){
             <option value="prepaid" ${customerDebtFilter==='prepaid'?'selected':''}>Có thẻ trả trước</option>
           </select>
         </div>
-        <button onclick="editCustomer()">+ Thêm khách hàng</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="file" id="custExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCustomersExcel(this)">
+          <button type="button" class="secondary" onclick="$('#custExcelInput').click()">📥 Nạp Excel</button>
+          <button type="button" class="secondary" onclick="exportCustomersExcel()">📤 Xuất Excel</button>
+          <button onclick="editCustomer()">+ Thêm khách hàng</button>
+        </div>
       </div>
       <p class="hint" style="margin-top:-5px; margin-bottom:12px;">💡 <b>Mẹo:</b> Nhấp đúp vào dòng khách hàng bất kỳ để xem lịch sử mua hàng / chốt liệu trình và chỉnh sửa thông tin.</p>
       ${table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows)}
@@ -2112,6 +2124,276 @@ function customers(){
     const inp = $('#customerSearchInput');
     if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
   }
+}
+
+
+function ensureXLSX(){
+  if(typeof XLSX === 'undefined') throw Error('Thư viện đọc/xuất Excel chưa tải xong. Vui lòng kiểm tra kết nối mạng và thử lại.');
+}
+
+function exportCustomersExcel(){
+  try{
+    ensureXLSX();
+    const codeNum = c => { const m = String(c.code || '').match(/(\d+)/); return m ? Number(m[1]) : Number(c.id || 0); };
+    const list = [...(db.customers || [])].sort((a, b) => codeNum(b) - codeNum(a));
+    const rows = list.map(c => ({
+      'Mã KH': c.code || ('KH-' + String(c.id).padStart(5, '0')),
+      'Họ tên': c.name || '',
+      'Giới tính': c.gender || '',
+      'Số điện thoại': c.phone || '',
+      'Năm sinh': c.birthYear || '',
+      'Thẻ trả trước': Number(c.prepaidBalance || 0),
+      'Công nợ': customerDebt(c.name)
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'KhachHang');
+    XLSX.writeFile(wb, `Danh_sach_khach_hang_${isoLocal(new Date())}.xlsx`);
+  }catch(err){ alert(err.message); }
+}
+
+async function importCustomersExcel(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  try{
+    ensureXLSX();
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    if(!rows.length) return alert('File Excel không có dữ liệu.');
+
+    const pick = (r, keys) => {
+      for(const k of keys){
+        const found = Object.keys(r).find(rk => vnNorm(rk).trim() === vnNorm(k).trim());
+        if(found !== undefined && String(r[found]).trim() !== '') return String(r[found]).trim();
+      }
+      return '';
+    };
+
+    let added = 0, updated = 0, skipped = 0;
+    rows.forEach(r => {
+      const name = pick(r, ['Họ tên', 'Tên khách hàng', 'Tên', 'Ho ten', 'Name']);
+      if(!name){ skipped++; return; }
+      const rawPhone = pick(r, ['Số điện thoại', 'SĐT', 'Điện thoại', 'Phone', 'SDT']);
+      const cleanPhone = rawPhone.replace(/\s+/g, '').trim();
+      const code = pick(r, ['Mã KH', 'Mã', 'Code']);
+      const gender = pick(r, ['Giới tính', 'Gender']) || 'Nữ';
+      const birthYear = pick(r, ['Năm sinh', 'NS', 'NS sinh', 'BirthYear']);
+      const prepaidRaw = pick(r, ['Thẻ trả trước', 'Số dư thẻ', 'Prepaid']);
+      const hasPrepaid = prepaidRaw !== '';
+      const prepaidVal = hasPrepaid ? parseMoney(prepaidRaw) : null;
+
+      let existing = null;
+      if(cleanPhone){
+        existing = db.customers.find(c => String(c.phone || '').replace(/\s+/g, '').trim() === cleanPhone);
+      }
+      if(!existing && code){
+        existing = db.customers.find(c => String(c.code || '').toLowerCase().trim() === code.toLowerCase());
+      }
+
+      if(existing){
+        existing.name = name;
+        if(gender) existing.gender = gender;
+        if(rawPhone) existing.phone = rawPhone;
+        if(birthYear) existing.birthYear = birthYear;
+        if(hasPrepaid) existing.prepaidBalance = prepaidVal;
+        updated++;
+      } else {
+        db.customers.push({
+          id: id(),
+          code: code || nextCustomerCode(),
+          name,
+          gender,
+          phone: rawPhone,
+          birthYear,
+          note: '',
+          prepaidBalance: hasPrepaid ? prepaidVal : 0
+        });
+        added++;
+      }
+    });
+    save();
+    customers();
+    alert(`Đã nạp xong file Excel Khách hàng:\n• Thêm mới: ${added} khách\n• Cập nhật đè: ${updated} khách${skipped ? '\n• Bỏ qua (thiếu tên): ' + skipped : ''}`);
+  }catch(err){ alert('Lỗi đọc file Excel: ' + err.message); }
+}
+
+function exportCatalogExcel(){
+  try{
+    ensureXLSX();
+    const wb = XLSX.utils.book_new();
+    const prodRows = (db.products || []).map(p => ({
+      'Nhóm': p.category || 'Khác',
+      'Mã SKU': p.sku || '',
+      'Tên sản phẩm': p.name || '',
+      'Đơn vị': p.unit || '',
+      'Xuất xứ': p.origin || '',
+      'Giá bán': p.price === '?' ? '?' : (p.price != null ? Number(p.price) : ''),
+      'Giá niêm yết': p.listedPrice != null ? Number(p.listedPrice) : '',
+      'Giá nhập': p.cost != null ? Number(p.cost) : '',
+      'Tồn kho': Number(p.stock || 0),
+      'Tồn tối thiểu': p.min != null ? Number(p.min) : '',
+      'Ghi chú': p.note || '',
+      'Thành phần': p.ingredients || '',
+      'Công dụng': p.usage || '',
+      'Trạng thái': p.active === false ? 'Ẩn' : 'Đang bán'
+    }));
+    const svcRows = (db.services || []).map(s => ({
+      'Nhóm': s.group || '',
+      'Tên dịch vụ': s.name || '',
+      'Giá bán': Number(s.price || 0),
+      'Giảm giá': Number(s.discount || 0),
+      'Tiêu hao': Number(s.consumableCost ?? s.cost ?? 0),
+      'Hoa hồng / buổi': Number(s.commissionPerSession || 0),
+      'Trạng thái': s.active === false ? 'Ẩn' : 'Đang bán'
+    }));
+    const trRows = (db.treatments || []).map(t => ({
+      'Nhóm': t.group || '',
+      'Tên liệu trình': t.name || '',
+      'Số buổi': t.sessions != null ? Number(t.sessions) : '',
+      'Giá bán': Number(t.price || 0),
+      'Giảm giá': Number(t.discount || 0),
+      'Tiêu hao': Number(t.consumableCost ?? t.cost ?? 0),
+      'Hoa hồng / buổi': Number(t.commissionPerSession || 0),
+      'Trạng thái': t.active === false ? 'Ẩn' : 'Đang bán'
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(prodRows), 'Sản phẩm');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(svcRows), 'Dịch vụ');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(trRows), 'Liệu trình');
+    XLSX.writeFile(wb, `San_pham_Dich_vu_Lieu_trinh_${isoLocal(new Date())}.xlsx`);
+  }catch(err){ alert(err.message); }
+}
+
+async function importCatalogExcel(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  try{
+    ensureXLSX();
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const pick = (r, keys) => {
+      for(const k of keys){
+        const found = Object.keys(r).find(rk => vnNorm(rk).trim() === vnNorm(k).trim());
+        if(found !== undefined && String(r[found]).trim() !== '') return String(r[found]).trim();
+      }
+      return '';
+    };
+    let pAdd=0, pUpd=0, sAdd=0, sUpd=0, tAdd=0, tUpd=0;
+
+    const importProductsRows = rows => {
+      rows.forEach(r => {
+        const name = pick(r, ['Tên sản phẩm', 'Tên', 'Name']);
+        if(!name) return;
+        const sku = pick(r, ['Mã SKU', 'SKU', 'Mã']);
+        const cat = pick(r, ['Nhóm', 'Nhóm sản phẩm', 'Category']) || 'Khác';
+        if(!Array.isArray(db.productGroups)) db.productGroups = [];
+        if(!db.productGroups.includes(cat)) db.productGroups.push(cat);
+
+        const rawPrice = pick(r, ['Giá bán', 'Price']);
+        const rawListed = pick(r, ['Giá niêm yết', 'ListedPrice']);
+        const rawCost = pick(r, ['Giá nhập', 'Cost']);
+        const rawStock = pick(r, ['Tồn kho', 'Stock']);
+        const rawMin = pick(r, ['Tồn tối thiểu', 'Min']);
+        const statusStr = vnNorm(pick(r, ['Trạng thái', 'Active']));
+        const active = statusStr === 'an' || statusStr === 'false' || statusStr === '0' ? false : true;
+
+        let ex = sku ? db.products.find(p => String(p.sku||'').toLowerCase().trim() === sku.toLowerCase()) : null;
+        if(!ex) ex = db.products.find(p => vnNorm(p.name||'').trim() === vnNorm(name).trim());
+
+        const data = {
+          category: cat,
+          sku: sku || (ex ? ex.sku : genProdSKU(name, cat, ex ? ex.id : null)),
+          name,
+          unit: pick(r, ['Đơn vị', 'Unit']) || (ex ? ex.unit : 'cái'),
+          origin: pick(r, ['Xuất xứ', 'Origin']),
+          price: rawPrice === '?' ? '?' : (rawPrice !== '' ? parseMoney(rawPrice) : (ex ? ex.price : null)),
+          listedPrice: rawListed !== '' ? parseMoney(rawListed) : (ex ? ex.listedPrice : null),
+          cost: rawCost !== '' ? parseMoney(rawCost) : (ex ? ex.cost : null),
+          stock: rawStock !== '' ? Number(rawStock) : (ex ? ex.stock : 0),
+          min: rawMin !== '' ? Number(rawMin) : (ex ? ex.min : 0),
+          note: pick(r, ['Ghi chú', 'Note']),
+          ingredients: pick(r, ['Thành phần', 'Ingredients']),
+          usage: pick(r, ['Công dụng', 'Usage']),
+          active
+        };
+        if(ex){ Object.assign(ex, data); pUpd++; }
+        else { db.products.push({ id: id(), ...data }); pAdd++; }
+      });
+    };
+
+    const importServicesRows = rows => {
+      rows.forEach(r => {
+        const name = pick(r, ['Tên dịch vụ', 'Tên', 'Name']);
+        if(!name) return;
+        const grp = pick(r, ['Nhóm', 'Nhóm dịch vụ', 'Group']) || (db.serviceGroups?.[0] || 'Chăm sóc da');
+        if(!Array.isArray(db.serviceGroups)) db.serviceGroups = [...SVC_GROUPS];
+        if(!db.serviceGroups.includes(grp)) db.serviceGroups.push(grp);
+        const cCost = parseMoney(pick(r, ['Tiêu hao', 'Consumable']) || '0');
+        const statusStr = vnNorm(pick(r, ['Trạng thái', 'Active']));
+        const data = {
+          group: grp,
+          name,
+          price: parseMoney(pick(r, ['Giá bán', 'Price']) || '0'),
+          discount: parseMoney(pick(r, ['Giảm giá', 'Discount']) || '0'),
+          consumableCost: cCost,
+          cost: cCost,
+          commissionPerSession: parseMoney(pick(r, ['Hoa hồng / buổi', 'Hoa hồng', 'Commission']) || '0'),
+          active: statusStr === 'an' || statusStr === 'false' || statusStr === '0' ? false : true
+        };
+        const ex = db.services.find(s => vnNorm(s.name||'').trim() === vnNorm(name).trim());
+        if(ex){ Object.assign(ex, data); sUpd++; }
+        else { db.services.push({ id: id(), ...data }); sAdd++; }
+      });
+    };
+
+    const importTreatmentsRows = rows => {
+      rows.forEach(r => {
+        const name = pick(r, ['Tên liệu trình', 'Tên', 'Name']);
+        if(!name) return;
+        const grp = pick(r, ['Nhóm', 'Group']) || (db.treatmentGroups?.[0] || 'Liệu trình');
+        if(!Array.isArray(db.treatmentGroups)) db.treatmentGroups = [...TR_GROUPS];
+        if(!db.treatmentGroups.includes(grp)) db.treatmentGroups.push(grp);
+        const sessRaw = pick(r, ['Số buổi', 'Sessions']);
+        const cCost = parseMoney(pick(r, ['Tiêu hao', 'Consumable']) || '0');
+        const statusStr = vnNorm(pick(r, ['Trạng thái', 'Active']));
+        const data = {
+          group: grp,
+          name,
+          sessions: sessRaw !== '' ? Number(sessRaw) : null,
+          price: parseMoney(pick(r, ['Giá bán', 'Price']) || '0'),
+          discount: parseMoney(pick(r, ['Giảm giá', 'Discount']) || '0'),
+          consumableCost: cCost,
+          cost: cCost,
+          commissionPerSession: parseMoney(pick(r, ['Hoa hồng / buổi', 'Hoa hồng', 'Commission']) || '0'),
+          active: statusStr === 'an' || statusStr === 'false' || statusStr === '0' ? false : true
+        };
+        const ex = db.treatments.find(t => vnNorm(t.name||'').trim() === vnNorm(name).trim());
+        if(ex){ Object.assign(ex, data); tUpd++; }
+        else { db.treatments.push({ id: id(), ...data }); tAdd++; }
+      });
+    };
+
+    wb.SheetNames.forEach(sName => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: '' });
+      if(!rows.length) return;
+      const sn = vnNorm(sName);
+      if(sn.includes('san pham') || sn.includes('product')) importProductsRows(rows);
+      else if(sn.includes('dich vu') || sn.includes('service')) importServicesRows(rows);
+      else if(sn.includes('lieu trinh') || sn.includes('treatment')) importTreatmentsRows(rows);
+      else {
+        if(prodPageTab === 'service') importServicesRows(rows);
+        else if(prodPageTab === 'treatment') importTreatmentsRows(rows);
+        else importProductsRows(rows);
+      }
+    });
+
+    save();
+    productsAndServicesPage();
+    alert(`Đã nạp xong file Excel:\n• Sản phẩm: +${pAdd} mới, ${pUpd} cập nhật\n• Dịch vụ: +${sAdd} mới, ${sUpd} cập nhật\n• Liệu trình: +${tAdd} mới, ${tUpd} cập nhật`);
+  }catch(err){ alert('Lỗi đọc file Excel: ' + err.message); }
 }
 
 function openPrepaidTopupModal(cid){
@@ -2576,12 +2858,56 @@ function saleGroupsList(type){
   return [...set];
 }
 
+function orderedCatalogList(type){
+  if(type === 'product'){
+    const groups = [...(db.productGroups || [])];
+    const rank = g => { const idx = groups.indexOf((g || 'Khác').trim()); return idx === -1 ? 9999 : idx; };
+    return db.products.map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => item.active !== false)
+      .sort((a, b) => rank(a.item.category) - rank(b.item.category) || a.idx - b.idx)
+      .map(x => x.item);
+  }
+  if(type === 'service'){
+    const groups = [...(db.serviceGroups && db.serviceGroups.length ? db.serviceGroups : SVC_GROUPS)];
+    const rank = g => { const idx = groups.indexOf(g); return idx === -1 ? 9999 : idx; };
+    return db.services.map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => item.active !== false)
+      .sort((a, b) => rank(a.item.group) - rank(b.item.group) || a.idx - b.idx)
+      .map(x => x.item);
+  }
+  const groups = [...(db.treatmentGroups && db.treatmentGroups.length ? db.treatmentGroups : TR_GROUPS)];
+  const rank = g => { const idx = groups.indexOf(g); return idx === -1 ? 9999 : idx; };
+  return db.treatments.map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => item.active !== false)
+    .sort((a, b) => rank(a.item.group) - rank(b.item.group) || a.idx - b.idx)
+    .map(x => x.item);
+}
+
+function showSaleProductDetail(pid){
+  const p = db.products.find(x => Number(x.id) === Number(pid));
+  if(!p) return;
+  modal('📦 Chi tiết sản phẩm', `
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;max-height:65vh;overflow-y:auto;padding-right:4px;">
+      <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:12px;">
+        <div style="font-size:15.5px;font-weight:800;color:#5c4638;">${esc(p.name)}</div>
+        <div class="muted small" style="margin-top:4px;">Xuất xứ: <b>${esc(p.origin || 'Chưa cập nhật')}</b>${p.sku ? ' · SKU: ' + esc(p.sku) : ''}</div>
+        ${p.note ? `<div style="margin-top:6px;color:#8f654c;"><b>Ghi chú:</b> ${esc(p.note)}</div>` : `<div class="muted small" style="margin-top:6px;"><b>Ghi chú:</b> Không có</div>`}
+      </div>
+      <div>
+        <div style="font-weight:700;color:var(--gold);margin-bottom:4px;">🧪 Thành phần</div>
+        <div style="background:#fff;border:1px solid #ece5de;border-radius:9px;padding:10px;white-space:pre-wrap;line-height:1.6;">${esc(p.ingredients || 'Chưa cập nhật thành phần.')}</div>
+      </div>
+      <div>
+        <div style="font-weight:700;color:var(--green);margin-bottom:4px;">✨ Công dụng</div>
+        <div style="background:#fff;border:1px solid #ece5de;border-radius:9px;padding:10px;white-space:pre-wrap;line-height:1.6;">${esc(p.usage || 'Chưa cập nhật công dụng.')}</div>
+      </div>
+    </div>
+  `, 'Đóng', true);
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
+
 function filteredSaleItems(){
-  const list = saleType==='product'
-    ? db.products.filter(p=>p.active!==false)
-    : saleType==='service'
-    ? db.services.filter(s=>s.active!==false)
-    : db.treatments.filter(t=>t.active!==false);
+  const list = orderedCatalogList(saleType);
   const q = vnNorm(saleSearchQ.trim());
   return list.filter(x=>{
     if(saleGroupFilter !== 'all' && saleItemGroup(x, saleType) !== saleGroupFilter) return false;
@@ -2678,6 +3004,7 @@ function renderSalePicker(){
         <div class="muted" style="font-size:11.5px;">${esc(grp)}${x.sku?' · '+esc(x.sku):''}${extra?' · '+extra:''}</div>
       </div>
       <b style="color:var(--gold);white-space:nowrap;font-size:13px;">${money(price)}</b>
+      ${saleType==='product'?`<button type="button" class="secondary" style="padding:4px 8px;font-size:11.5px;white-space:nowrap;" onclick="event.stopPropagation();showSaleProductDetail(${x.id})">Chi tiết</button>`:''}
       <button type="button" class="sale-pick-plus" onclick="event.stopPropagation();quickAddCart(${x.id})" title="Thêm nhanh 1 món vào hóa đơn">+ Thêm</button>
     </div>`;
   }).join('');
@@ -2697,10 +3024,11 @@ function renderSaleCustomerDD(show){
   if(!show){ menu.style.display = 'none'; return; }
   const raw = ($('#saleCustomer')?.value || '').trim();
   const q = (raw === 'Khách lẻ') ? '' : vnNorm(raw);
+  const codeNum = c => { const m = String(c.code || '').match(/(\d+)/); return m ? Number(m[1]) : Number(c.id || 0); };
   const matches = db.customers.filter(c => {
     if(!q) return true;
     return vnNorm(c.name||'').includes(q) || vnNorm(c.phone||'').includes(q) || vnNorm(c.code||'').includes(q);
-  });
+  }).sort((a, b) => codeNum(b) - codeNum(a));
 
   let rows = '';
   if(!q || vnNorm('Khách lẻ').includes(q)){
@@ -3008,14 +3336,14 @@ function sales(){
           </button>
           <div id="saleCustomBox" style="display:${saleShowCustom?'block':'none'}; border: 1px dashed var(--gold); padding: 10px; border-radius: 9px; margin-top: 8px; background: #faf6f0;">
             <div class="field" style="margin-top:0;"><label style="font-size:12px;">Tên mặt hàng nhập tay</label><input id="saleCustomName" placeholder="VD: Thuốc bôi phụ trợ..."></div>
-            <div class="field" style="margin-top:6px;"><label style="font-size:12px;">Đơn giá (đ)</label><input id="saleCustomPrice" type="text" inputmode="numeric" value="0" oninput="onMoneyInput(this); syncLineDiscFromPct()"></div>
+            <div class="field" style="margin-top:6px;"><label style="font-size:12px;">Đơn giá (đ)</label><input id="saleCustomPrice" type="text" inputmode="numeric" value="" placeholder="0" oninput="onMoneyInput(this); syncLineDiscFromPct()"></div>
           </div>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:6px;">
-          <div class="field" style="margin:0;"><label>Số lượng</label><input id="saleQty" type="number" min="1" value="1" oninput="syncLineDiscFromPct()"></div>
-          <div class="field" style="margin:0;"><label>Giảm theo (%)</label><input id="saleLineDiscountPct" type="number" min="0" max="100" value="0" placeholder="0" oninput="syncLineDiscFromPct()"></div>
-          <div class="field" style="margin:0;"><label>Giảm giá dòng (đ)</label><input id="saleLineDiscount" type="text" inputmode="numeric" value="0" oninput="onMoneyInput(this); const p=$('#saleLineDiscountPct');if(p)p.value=0;"></div>
+          <div class="field" style="margin:0;"><label>Số lượng</label><input id="saleQty" type="number" min="1" value="" placeholder="1" oninput="syncLineDiscFromPct()"></div>
+          <div class="field" style="margin:0;"><label>Giảm theo (%)</label><input id="saleLineDiscountPct" type="number" min="0" max="100" value="" placeholder="0" oninput="syncLineDiscFromPct()"></div>
+          <div class="field" style="margin:0;"><label>Giảm giá dòng (đ)</label><input id="saleLineDiscount" type="text" inputmode="numeric" value="" placeholder="0" oninput="onMoneyInput(this); const p=$('#saleLineDiscountPct');if(p)p.value='';"></div>
         </div>
         <button style="margin-top:10px;width:100%;" onclick="addCart()">+ Thêm món đang chọn vào hóa đơn</button>
       </div>
@@ -3031,7 +3359,7 @@ function sales(){
               <select id="saleDiscType" onchange="const dv=$('#saleDiscValue');if(dv){dv.value=this.value==='amt'?fmtMoneyStr(dv.value):String(parseMoney(dv.value));}refreshSaleTotals()" style="width:auto;padding:6px 8px;font-size:12px;">
                 <option value="pct">Theo %</option><option value="amt">Theo số tiền (đ)</option>
               </select>
-              <input id="saleDiscValue" type="text" inputmode="numeric" value="0" oninput="if($('#saleDiscType')?.value==='amt')onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()" style="width:110px;padding:6px 8px;font-size:12px;">
+              <input id="saleDiscValue" type="text" inputmode="numeric" value="" placeholder="0" oninput="if($('#saleDiscType')?.value==='amt')onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()" style="width:110px;padding:6px 8px;font-size:12px;">
               <b id="sumDisc">0 đ</b>
             </span>
           </div>
@@ -3041,7 +3369,7 @@ function sales(){
             <div class="field"><label>Phương thức thanh toán</label>
               <select id="salePayMethod"><option value="Tiền mặt">Tiền mặt</option><option value="Chuyển khoản">Chuyển khoản</option><option value="Quẹt thẻ">Quẹt thẻ</option></select>
             </div>
-            <div class="field"><label>Khách trả ngay (đ)</label><input id="salePaid" type="text" inputmode="numeric" value="0" oninput="onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()"></div>
+            <div class="field"><label>Khách trả ngay (đ)</label><input id="salePaid" type="text" inputmode="numeric" value="" placeholder="0" oninput="onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()"></div>
           </div>
           <div id="salePrepaidBox" style="display:none;margin-top:8px;padding:8px 10px;background:#eef8f3;border:1px solid #bfe3d1;border-radius:9px;">
             <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;cursor:pointer;margin:0;">
@@ -3120,7 +3448,7 @@ function refreshSaleTotals(){
   const afterPrepaid = Math.max(total - prepaidUsed, 0);
 
   const paidEl=$('#salePaid');
-  if(paidEl && paidEl.dataset.touched!=='1'){ paidEl.value=fmtMoneyStr(afterPrepaid)||'0'; }
+  if(paidEl && paidEl.dataset.touched!=='1'){ paidEl.value = afterPrepaid > 0 ? fmtMoneyStr(afterPrepaid) : ''; }
   const paid=parseMoney(paidEl?paidEl.value:0)||0;
   const debt=Math.max(afterPrepaid-paid,0);
   const set=(id,v)=>{const e=$(id); if(e)e.textContent=v;};
@@ -3151,16 +3479,19 @@ function syncLineDiscFromPct(){
   const discEl = $('#saleLineDiscount');
   if (!pctEl || !discEl) return;
   let pct = Number(pctEl.value || 0);
-  if (isNaN(pct) || pct <= 0) { discEl.value = '0'; return; }
+  if (isNaN(pct) || pct <= 0) { discEl.value = ''; return; }
   if (pct > 100) { pct = 100; pctEl.value = 100; }
-  const qty = Math.max(Number($('#saleQty')?.value || 1), 1);
+  const rawQ = ($('#saleQty')?.value || '').trim();
+  const qty = Math.max(Number(rawQ === '' ? 1 : rawQ), 1);
   const unitPrice = currentSaleUnitPrice();
-  discEl.value = fmtMoneyStr(Math.round(unitPrice * qty * pct / 100)) || '0';
+  const dVal = Math.round(unitPrice * qty * pct / 100);
+  discEl.value = dVal > 0 ? fmtMoneyStr(dVal) : '';
 }
 
 function addCart(){
   const customInput = $('#saleCustomName');
-  const qty = Number($('#saleQty').value);
+  const rawQ = ($('#saleQty').value || '').trim();
+  const qty = rawQ === '' ? 1 : Number(rawQ);
   const lineDisc = Math.max(parseMoney($('#saleLineDiscount')?.value),0);
 
   if (!Number.isInteger(qty) || qty <= 0) return alert('Số lượng phải là số nguyên dương');
@@ -4701,20 +5032,22 @@ function staffDoneAptsInMonth(staffName, y, m){
 function editStaffModal(sid){
   if(!['owner','manager'].includes(user.role)) return;
   const x = (db.staffList||[]).find(s => s.id === Number(sid)) || {
-    name:'', phone:'', roleTitle:'KTV', baseSalary:0, allowance:0, active:true
+    name:'', phone:'', roleTitle:'KTV', baseSalary:0, allowance:0, joinDate:'', leftAt:'', active:true
   };
   modal(sid ? 'Sửa thông tin nhân viên' : 'Thêm nhân viên mới', `
     <div class="formgrid">
       <div class="field full"><label>Họ tên nhân viên / Bác sĩ (khớp tên phân công trên Lịch hẹn)</label><input name="name" value="${esc(x.name)}" placeholder="VD: BS Huy, KTV Lan..." required></div>
       <div class="field"><label>Số điện thoại</label><input name="phone" value="${esc(x.phone||'')}" placeholder="09..."></div>
       <div class="field"><label>Chức vụ</label><input name="roleTitle" value="${esc(x.roleTitle||'KTV')}" placeholder="VD: Bác sĩ, KTV, Thu ngân..."></div>
-      <div class="field full"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${fmtMoneyStr(x.baseSalary||0)||'0'}" oninput="onMoneyInput(this)" required></div>
-      <div class="field full"><label>Trạng thái</label>
-        <select name="active">
+      <div class="field"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${x.baseSalary?fmtMoneyStr(x.baseSalary):''}" placeholder="0" oninput="onMoneyInput(this)" required></div>
+      <div class="field"><label>Ngày vào làm</label><input name="joinDate" type="date" value="${esc(x.joinDate||'')}"></div>
+      <div class="field"><label>Trạng thái</label>
+        <select name="active" onchange="const w=$('#staffLeftWrap');if(w)w.style.display=this.value==='0'?'block':'none';">
           <option value="1" ${x.active!==false?'selected':''}>Đang làm việc</option>
           <option value="0" ${x.active===false?'selected':''}>Đã nghỉ</option>
         </select>
       </div>
+      <div class="field" id="staffLeftWrap" style="display:${x.active===false?'block':'none'};"><label>Ngày nghỉ việc</label><input name="leftAt" type="date" value="${esc(x.leftAt||isoLocal(new Date()))}"></div>
     </div>
   `, sid ? 'Lưu thay đổi' : 'Thêm nhân viên');
   submitModal(t => {
@@ -4724,12 +5057,16 @@ function editStaffModal(sid){
       throw Error('Tên nhân viên này đã tồn tại');
     }
     const oldName = x.name;
+    const isActive = val(t,'active') === '1';
+    const leftAtVal = isActive ? '' : (val(t,'leftAt') || x.leftAt || isoLocal(new Date()));
     const v = {
       name: newName,
       phone: val(t,'phone').trim(),
       roleTitle: val(t,'roleTitle').trim(),
       baseSalary: parseMoney(val(t,'baseSalary')),
-      active: val(t,'active') === '1'
+      joinDate: val(t,'joinDate') || '',
+      leftAt: leftAtVal,
+      active: isActive
     };
     if(sid){
       Object.assign(x, v);
@@ -4815,6 +5152,70 @@ function getStaffMonthAllowance(ymKey, staffObj){
   return Number(staffObj.allowance || 0);
 }
 
+function isStaffInPayrollPeriod(st, y, m){
+  const range = payrollDateRange(y, m);
+  if(st.joinDate && st.joinDate > range.end) return false;
+  if(st.active === false){
+    if(st.leftAt) return st.leftAt >= range.start;
+    return false;
+  }
+  return true;
+}
+
+function getStaffAttendance(ymKey, staffId){
+  const rec = db.payrollAttendance && db.payrollAttendance[ymKey] && db.payrollAttendance[ymKey][staffId];
+  if(!rec) return { days: null, note: '' };
+  return {
+    days: (rec.days === '' || rec.days === null || rec.days === undefined) ? null : Number(rec.days),
+    note: rec.note || ''
+  };
+}
+
+function calcProRatedBaseSalary(st, ymKey){
+  const att = getStaffAttendance(ymKey, st.id);
+  if(att.days === null || isNaN(att.days)) return 0;
+  return Math.round(Number(st.baseSalary || 0) * Math.max(att.days, 0) / 26);
+}
+
+function setStaffAttendanceDays(ymKey, staffId, el, baseFull){
+  const raw = el.value.trim();
+  if(!db.payrollAttendance || typeof db.payrollAttendance !== 'object') db.payrollAttendance = {};
+  if(!db.payrollAttendance[ymKey]) db.payrollAttendance[ymKey] = {};
+  if(!db.payrollAttendance[ymKey][staffId]) db.payrollAttendance[ymKey][staffId] = { days: null, note: '' };
+  const days = raw === '' ? null : Math.max(Number(raw) || 0, 0);
+  db.payrollAttendance[ymKey][staffId].days = days;
+  save();
+
+  const pct = days === null ? 0 : Math.round((days / 26) * 100);
+  const actualBase = days === null ? 0 : Math.round(Number(baseFull || 0) * days / 26);
+  const pctEl = $('#attPct_' + staffId);
+  const salEl = $('#attSal_' + staffId);
+  if(pctEl) pctEl.textContent = days === null ? '0%' : pct + '%';
+  if(salEl) salEl.textContent = money(actualBase);
+}
+
+function setStaffAttendanceNote(ymKey, staffId, valStr){
+  if(!db.payrollAttendance || typeof db.payrollAttendance !== 'object') db.payrollAttendance = {};
+  if(!db.payrollAttendance[ymKey]) db.payrollAttendance[ymKey] = {};
+  if(!db.payrollAttendance[ymKey][staffId]) db.payrollAttendance[ymKey][staffId] = { days: null, note: '' };
+  db.payrollAttendance[ymKey][staffId].note = valStr;
+  save();
+}
+
+function fillFullAttendance26(ymKey){
+  const list = (db.staffList || []).filter(s => isStaffInPayrollPeriod(s, payrollYear, payrollMonth));
+  if(!db.payrollAttendance || typeof db.payrollAttendance !== 'object') db.payrollAttendance = {};
+  if(!db.payrollAttendance[ymKey]) db.payrollAttendance[ymKey] = {};
+  list.forEach(st => {
+    const cur = db.payrollAttendance[ymKey][st.id] || { days: null, note: '' };
+    if(cur.days === null || cur.days === undefined || cur.days === ''){
+      db.payrollAttendance[ymKey][st.id] = { days: 26, note: cur.note || '' };
+    }
+  });
+  save();
+  payrollPage();
+}
+
 function setStaffMonthAllowance(ymKey, staffId, el, basePlusComm){
   onMoneyInput(el);
   const valNum = parseMoney(el.value);
@@ -4827,12 +5228,13 @@ function setStaffMonthAllowance(ymKey, staffId, el, basePlusComm){
   if(rowTotalEl) rowTotalEl.textContent = money(Number(basePlusComm || 0) + valNum);
 
   let sumAllow = 0, sumGrand = 0;
-  (db.staffList || []).filter(s => s.active !== false).forEach(st => {
+  (db.staffList || []).filter(s => isStaffInPayrollPeriod(s, payrollYear, payrollMonth)).forEach(st => {
     const allow = getStaffMonthAllowance(ymKey, st);
     const doneApts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
     const comm = doneApts.reduce((sum, a) => sum + getAptCommission(a), 0);
+    const base = calcProRatedBaseSalary(st, ymKey);
     sumAllow += allow;
-    sumGrand += Number(st.baseSalary || 0) + comm + allow;
+    sumGrand += base + comm + allow;
   });
   if($('#payrollSumAllow')) $('#payrollSumAllow').textContent = money(sumAllow);
   if($('#payrollSumGrand')) $('#payrollSumGrand').textContent = money(sumGrand);
@@ -4842,12 +5244,14 @@ function setStaffMonthAllowance(ymKey, staffId, el, basePlusComm){
 
 function payrollPage(){
   if(!['owner','manager'].includes(user.role)) return;
-  const subTabs = [['salary','Bảng lương nhân viên'],['staff','Danh sách nhân viên']];
-  const tabsHtml = `<div style="display:flex; gap:4px; border-bottom:2px solid #ece5de; margin-bottom:14px;">
+  const subTabs = [['salary','Bảng lương nhân viên'],['attendance','Chấm công'],['staff','Danh sách nhân viên']];
+  const tabsHtml = `<div style="display:flex; gap:4px; border-bottom:2px solid #ece5de; margin-bottom:14px; flex-wrap:wrap;">
     ${subTabs.map(([k,l])=>`<button type="button" onclick="payrollTab='${k}';payrollPage()" style="padding:9px 18px; border:none; border-radius:8px 8px 0 0; cursor:pointer; font-weight:600; background:${payrollTab===k?'var(--gold)':'transparent'}; color:${payrollTab===k?'#fff':'#8f654c'};">${l}</button>`).join('')}
   </div>`;
 
+  const ymKey = `${payrollYear}-${String(payrollMonth).padStart(2,'0')}`;
   let bodyHtml = '';
+
   if(payrollTab === 'staff'){
     const list = db.staffList || [];
     bodyHtml = `
@@ -4859,43 +5263,78 @@ function payrollPage(){
         <button onclick="editStaffModal()">+ Thêm nhân viên</button>
       </div>
       ${table(
-        ['STT','Họ tên','Số điện thoại','Chức vụ','Lương cơ bản','Trạng thái','Thao tác'],
+        ['STT','Họ tên','Số điện thoại','Chức vụ','Lương cơ bản','Ngày vào làm','Trạng thái','Thao tác'],
         list.map((s, idx) => `<tr>
           <td class="muted small">${idx+1}</td>
           <td><b>${esc(s.name)}</b></td>
           <td>${esc(s.phone || '—')}</td>
           <td><span class="tag" style="background:#f0e8e0;color:#5c4638;">${esc(s.roleTitle||'KTV')}</span></td>
           <td>${money(s.baseSalary||0)}</td>
-          <td>${s.active!==false?'<span class="good">Đang làm</span>':'<span class="muted">Đã nghỉ</span>'}</td>
+          <td class="small">${s.joinDate ? fmtDateVN(s.joinDate) : '<span class="muted">—</span>'}</td>
+          <td>${s.active!==false?'<span class="good">Đang làm</span>':`<span class="muted">Đã nghỉ${s.leftAt?' ('+fmtDateVN(s.leftAt)+')':''}</span>`}</td>
           <td style="white-space:nowrap;">
             <button class="secondary" onclick="editStaffModal(${s.id})">Sửa</button>
             <button class="danger" onclick="deleteStaff(${s.id})">Xóa</button>
           </td>
         </tr>`)
       )}`;
+  } else if(payrollTab === 'attendance'){
+    const periodStaff = (db.staffList || []).filter(s => isStaffInPayrollPeriod(s, payrollYear, payrollMonth));
+    const attRows = periodStaff.map(st => {
+      const att = getStaffAttendance(ymKey, st.id);
+      const days = att.days;
+      const pct = days === null ? 0 : Math.round((days / 26) * 100);
+      const actualBase = calcProRatedBaseSalary(st, ymKey);
+      return `<tr>
+        <td><b>${esc(st.name)}</b></td>
+        <td class="small muted">${esc(st.roleTitle||'KTV')}</td>
+        <td>${money(st.baseSalary||0)}</td>
+        <td style="min-width:110px;">
+          <input type="number" step="0.5" min="0" value="${days===null?'':days}" placeholder="26" oninput="setStaffAttendanceDays('${ymKey}',${st.id},this,${Number(st.baseSalary||0)})" style="padding:6px 9px;font-size:13px;max-width:95px;">
+        </td>
+        <td><b id="attPct_${st.id}">${pct}%</b></td>
+        <td><b id="attSal_${st.id}" style="color:var(--green);">${money(actualBase)}</b></td>
+        <td style="min-width:160px;">
+          <input type="text" value="${esc(att.note)}" placeholder="VD: Nghỉ phép 2 ngày..." oninput="setStaffAttendanceNote('${ymKey}',${st.id},this.value)" style="padding:6px 9px;font-size:13px;">
+        </td>
+      </tr>`;
+    });
+
+    bodyHtml = `
+      <div class="calnav" style="margin-top:0;">
+        <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
+        <div class="calnav-title">Chấm công Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
+        <div><button type="button" class="secondary" onclick="const c=currentPayrollYM();payrollYear=c.y;payrollMonth=c.m;payrollPage()">Kỳ hiện tại</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
+      </div>
+      <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;">
+        <span>📌 <b>Quy chuẩn:</b> <b>26 công = 100% lương cơ bản</b>. Nhân viên chưa nhập số công sẽ tạm tính <b>0 đ</b> lương CB bên Bảng lương.</span>
+        <button type="button" class="secondary" style="padding:6px 12px;font-size:12.5px;" onclick="fillFullAttendance26('${ymKey}')">✓ Điền đủ 26 công cho người chưa chấm</button>
+      </div>
+      ${table(['Nhân viên','Chức vụ','Lương CB (100%)','Số công thực tế','Tỷ lệ (%)','Lương CB theo công','Ghi chú'], attRows)}`;
   } else {
-    const activeStaff = (db.staffList || []).filter(s => s.active !== false);
-    const ymKey = `${payrollYear}-${String(payrollMonth).padStart(2,'0')}`;
-    const paidInfo = db.payrollPaid ? db.payrollPaid[ymKey] : null;
+    const periodStaff = (db.staffList || []).filter(s => isStaffInPayrollPeriod(s, payrollYear, payrollMonth));
     let totalBase = 0, totalComm = 0, totalAllow = 0, totalGrand = 0;
 
-    const rows = activeStaff.map(st => {
+    const rows = periodStaff.map(st => {
       const doneApts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
       const comm = doneApts.reduce((sum, a) => sum + getAptCommission(a), 0);
-      const base = Number(st.baseSalary || 0);
+      const att = getStaffAttendance(ymKey, st.id);
+      const base = calcProRatedBaseSalary(st, ymKey);
       const allow = getStaffMonthAllowance(ymKey, st);
       const basePlusComm = base + comm;
       const total = basePlusComm + allow;
       totalBase += base; totalComm += comm; totalAllow += allow; totalGrand += total;
+      const workBadge = att.days === null ? '<span class="muted small">Chưa chấm</span>' : `<b>${att.days}</b>/26`;
 
       return `<tr>
         <td><b>${esc(st.name)}</b></td>
         <td class="small muted">${esc(st.roleTitle||'KTV')}</td>
+        <td style="text-align:center;">${workBadge}</td>
         <td>${money(base)}</td>
         <td style="text-align:center;"><b>${doneApts.length}</b> buổi</td>
         <td class="good"><b>${money(comm)}</b></td>
         <td style="min-width:130px;">
-          <input type="text" inputmode="numeric" value="${fmtMoneyStr(allow)||'0'}" oninput="setStaffMonthAllowance('${ymKey}',${st.id},this,${basePlusComm})" style="padding:6px 9px;font-size:13px;max-width:135px;">
+          <input type="text" inputmode="numeric" value="${allow?fmtMoneyStr(allow):''}" placeholder="0" oninput="setStaffMonthAllowance('${ymKey}',${st.id},this,${basePlusComm})" style="padding:6px 9px;font-size:13px;max-width:135px;">
         </td>
         <td><b id="payrollRowTotal_${st.id}" style="color:var(--primary);font-size:14px;">${money(total)}</b></td>
         <td style="white-space:nowrap;">
@@ -4907,11 +5346,11 @@ function payrollPage(){
     bodyHtml = `
       <div class="calnav" style="margin-top:0;">
         <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
-        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span> ${paidInfo?`<span class="tag" style="background:#e4f4e9;color:#238267;margin-left:6px;">✓ Đã chi lương (${money(paidInfo.total)})</span>`:''}</div>
+        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
         <div><button type="button" class="secondary" onclick="const c=currentPayrollYM();payrollYear=c.y;payrollMonth=c.m;payrollPage()">Kỳ hiện tại</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
       </div>
 
-      ${table(['Nhân viên','Chức vụ','Lương cơ bản','Buổi xong','Hoa hồng','Phụ cấp (đ)','Thực lãnh','Chi tiết'], rows)}
+      ${table(['Nhân viên','Chức vụ','Công','Lương cơ bản','Buổi xong','Hoa hồng','Phụ cấp (đ)','Thực lãnh','Chi tiết'], rows)}
 
       <div style="margin-top:14px;padding:14px 16px;background:#faf5ef;border:1px solid #eadfd5;border-radius:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13px;">
