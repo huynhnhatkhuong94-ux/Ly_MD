@@ -781,7 +781,7 @@ const saleStatusLabel=s=>({paid:'Đã thanh toán',partial:'Trả trước · c�
 const saleStatusClass=s=>({paid:'st-paid',partial:'st-partial',debt:'st-debt'}[saleStatus(s)]);
 const customerDebt=name=>db.sales.filter(s=>s.customer&&s.customer.toLowerCase().trim()===String(name||'').toLowerCase().trim()).reduce((sum,s)=>sum+Number(s.debt||0),0);
 
-let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='Khách lẻ', saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null;
+let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null;
 
 const effectivePrice = p => {
   const pr = Number(p.price);
@@ -1091,7 +1091,7 @@ function render(){
   (pageRouter[view] || dashboard)();
 }
 
-function go(k){if(!allowed(k))return;cancelWaitPopover();prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='Khách lẻ';saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;render()}
+function go(k){if(!allowed(k))return;cancelWaitPopover();prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;render()}
 function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
 
 let dashYear = new Date().getFullYear();
@@ -3152,6 +3152,8 @@ function filteredSaleItems(){
 function switchSaleType(t){
   const custEl = $('#saleCustomer');
   if(custEl) saleCustomerValue = custEl.value;
+  const phoneEl = $('#saleCustomerPhone');
+  if(phoneEl) saleCustomerPhoneValue = phoneEl.value;
   saleType = t;
   saleGroupFilter = 'all';
   saleSearchQ = '';
@@ -3164,6 +3166,8 @@ function setSaleGroup(grp){
   saleSelectedId = null;
   const custEl = $('#saleCustomer');
   if(custEl) saleCustomerValue = custEl.value;
+  const phoneEl = $('#saleCustomerPhone');
+  if(phoneEl) saleCustomerPhoneValue = phoneEl.value;
   sales();
 }
 
@@ -3255,51 +3259,76 @@ function renderSaleCustomerDD(show){
   if(!menu) return;
   if(!show){ menu.style.display = 'none'; return; }
   const raw = ($('#saleCustomer')?.value || '').trim();
-  const q = (raw === 'Khách lẻ') ? '' : vnNorm(raw);
+  const q = vnNorm(raw);
   const codeNum = c => { const m = String(c.code || '').match(/(\d+)/); return m ? Number(m[1]) : Number(c.id || 0); };
   const matches = db.customers.filter(c => {
     if(!q) return true;
     return vnNorm(c.name||'').includes(q) || vnNorm(c.phone||'').includes(q) || vnNorm(c.code||'').includes(q);
   }).sort((a, b) => codeNum(b) - codeNum(a));
 
-  let rows = '';
-  if(!q || vnNorm('Khách lẻ').includes(q)){
-    rows += `<div class="cust-dd-item" onmousedown="pickSaleCustomer('Khách lẻ')">
-      <b>Khách lẻ</b><span class="muted small">Mặc định</span>
-    </div>`;
-  }
-  rows += matches.map(c => {
+  let rows = matches.map(c => {
     const debt = customerDebt(c.name);
-    const nameJs = String(c.name||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    return `<div class="cust-dd-item" onmousedown="pickSaleCustomer('${nameJs}')">
+    return `<div class="cust-dd-item" onmousedown="pickSaleCustomer(${c.id})">
       <div>
         <b>${esc(c.name)}</b>
-        ${c.phone ? `<span class="muted small" style="margin-left:6px;">📞 ${esc(c.phone)}</span>` : '<span class="muted small" style="margin-left:6px;">(Chưa có SĐT)</span>'}
+        ${c.phone ? `<span class="muted small" style="margin-left:6px;">${esc(c.phone)}</span>` : '<span class="muted small" style="margin-left:6px;">(Chưa có SĐT)</span>'}
       </div>
       ${debt > 0 ? `<span class="st-debt small">Nợ ${money(debt)}</span>` : `<span class="muted small">${esc(c.code||'')}</span>`}
     </div>`;
   }).join('');
 
   if(!rows){
-    rows = `<div class="cust-dd-item" style="cursor:default;"><span class="muted small">Không có trong danh bạ — sẽ tự tạo khách mới khi thanh toán</span></div>`;
+    rows = `<div class="cust-dd-item" style="cursor:default;"><span class="muted small">Khách mới — nhập đủ Tên &amp; SĐT, hệ thống sẽ tự lưu khi xuất hóa đơn</span></div>`;
   }
   menu.innerHTML = rows;
   menu.style.display = 'block';
 }
 
-function pickSaleCustomer(name){
-  saleCustomerValue = name || 'Khách lẻ';
+function pickSaleCustomer(cid){
+  const c = db.customers.find(x => Number(x.id) === Number(cid));
+  if(!c) return;
+  saleCustomerSelectedId = c.id;
+  saleCustomerValue = c.name || '';
+  saleCustomerPhoneValue = c.phone || '';
   const el = $('#saleCustomer');
+  const pEl = $('#saleCustomerPhone');
   if(el) el.value = saleCustomerValue;
+  if(pEl) pEl.value = saleCustomerPhoneValue;
   const menu = $('#saleCustomerDD');
   if(menu) menu.style.display = 'none';
   saleDebtHint();
 }
 
+function onSalePhoneInput(valStr){
+  saleCustomerPhoneValue = valStr;
+  const cleanP = String(valStr || '').replace(/\s+/g, '').trim();
+  if(cleanP){
+    const matched = db.customers.find(c => String(c.phone || '').replace(/\s+/g, '').trim() === cleanP);
+    if(matched){
+      saleCustomerSelectedId = matched.id;
+      if(!($('#saleCustomer')?.value || '').trim()){
+        saleCustomerValue = matched.name || '';
+        const el = $('#saleCustomer');
+        if(el) el.value = saleCustomerValue;
+      }
+    } else if(saleCustomerSelectedId){
+      const cur = db.customers.find(c => Number(c.id) === Number(saleCustomerSelectedId));
+      if(cur && cur.phone && String(cur.phone).replace(/\s+/g,'').trim() !== cleanP){
+        saleCustomerSelectedId = null;
+      }
+    }
+  }
+  saleDebtHint();
+}
+
 function dblClickSaleCustomer(){
   saleCustomerValue = '';
+  saleCustomerPhoneValue = '';
+  saleCustomerSelectedId = null;
   const el = $('#saleCustomer');
+  const pEl = $('#saleCustomerPhone');
   if(el){ el.value = ''; el.focus(); }
+  if(pEl) pEl.value = '';
   renderSaleCustomerDD(true);
   saleDebtHint();
 }
@@ -3523,21 +3552,26 @@ function sales(){
     <div class="two" style="margin-top:0">
       <div class="box">
         <h2>Tạo hóa đơn</h2>
-        <div class="field">
-          <label>Khách hàng (Chọn hoặc gõ tên / SĐT)</label>
-          <div style="display:flex; gap:6px; align-items:center;">
+        <div class="formgrid" style="margin-bottom:8px;">
+          <div class="field">
+            <label>Tên khách hàng <span style="color:var(--red);">*</span></label>
             <div class="cust-dd-wrap">
-              <input id="saleCustomer" autocomplete="off" placeholder="Gõ tên hoặc SĐT khách (nhấp đúp để đổi khách)..."
+              <input id="saleCustomer" autocomplete="off" placeholder="Chọn hoặc nhập tên khách..."
                 value="${esc(saleCustomerValue)}"
                 onfocus="renderSaleCustomerDD(true)"
                 ondblclick="dblClickSaleCustomer()"
-                oninput="saleCustomerValue=this.value; renderSaleCustomerDD(true); saleDebtHint()"
+                oninput="saleCustomerValue=this.value; saleCustomerSelectedId=null; renderSaleCustomerDD(true); saleDebtHint()"
                 onblur="setTimeout(()=>{const m=$('#saleCustomerDD');if(m)m.style.display='none';},180)">
               <div id="saleCustomerDD" class="cust-dd-menu" style="display:none;"></div>
             </div>
-            <button type="button" class="secondary" style="padding:9px 12px; white-space:nowrap;" onclick="clearSaleCustomer()" title="Xóa nhanh & mở danh sách khách">✕</button>
           </div>
-          <div id="saleDebtHint" class="small muted"></div>
+          <div class="field">
+            <label>Số điện thoại <span style="color:var(--red);">*</span></label>
+            <input id="saleCustomerPhone" autocomplete="off" placeholder="Bắt buộc nhập SĐT..."
+              value="${esc(saleCustomerPhoneValue)}"
+              oninput="onSalePhoneInput(this.value)">
+          </div>
+          <div id="saleDebtHint" class="small muted full" style="margin-top:-4px;"></div>
         </div>
 
         <div class="field">
@@ -3640,11 +3674,18 @@ function sales(){
 }
 
 function currentSaleCustomerObj(){
+  if(saleCustomerSelectedId){
+    const byId = db.customers.find(c => Number(c.id) === Number(saleCustomerSelectedId));
+    if(byId) return byId;
+  }
+  const rawPhone = ($('#saleCustomerPhone')?.value || saleCustomerPhoneValue || '').replace(/\s+/g,'').trim();
+  if(rawPhone){
+    const byPhone = db.customers.find(c => String(c.phone || '').replace(/\s+/g,'').trim() === rawPhone);
+    if(byPhone) return byPhone;
+  }
   const raw = ($('#saleCustomer')?.value || saleCustomerValue || '').trim();
-  if(!raw || raw==='Khách lẻ') return null;
-  return db.customers.find(c => (c.name||'').toLowerCase().trim() === raw.toLowerCase())
-    || db.customers.find(c => c.phone && c.phone.trim() === raw)
-    || null;
+  if(!raw) return null;
+  return db.customers.find(c => (c.name||'').toLowerCase().trim() === raw.toLowerCase()) || null;
 }
 
 function saleDebtHint(){
@@ -3810,16 +3851,28 @@ function checkout(){
     }
   }
 
-  const customerInput = $('#saleCustomer');
-  let customer = (customerInput ? customerInput.value.trim() : '') || 'Khách lẻ';
+  const custName = ($('#saleCustomer')?.value || '').trim();
+  const custPhone = ($('#saleCustomerPhone')?.value || '').trim();
+  if (!custName) return alert('Vui lòng nhập Tên khách hàng trước khi xuất hóa đơn.');
+  if (!custPhone) return alert('Vui lòng nhập Số điện thoại khách hàng trước khi xuất hóa đơn.');
+
+  const cleanPhone = custPhone.replace(/\s+/g, '').trim();
+  let found = db.customers.find(c => String(c.phone || '').replace(/\s+/g, '').trim() === cleanPhone)
+    || (saleCustomerSelectedId ? db.customers.find(c => Number(c.id) === Number(saleCustomerSelectedId)) : null)
+    || db.customers.find(c => (c.name || '').toLowerCase().trim() === custName.toLowerCase());
+
+  let customer = custName;
   let customerId = null;
-  const found = db.customers.find(c => c.name.toLowerCase() === customer.toLowerCase())
-    || db.customers.find(c => c.phone && c.phone.trim() === customer);
-  if (found) customer = found.name;
-  if (found) customerId = found.id;
-  else if (customer !== 'Khách lẻ') {
-    const nc = { id: id(), code: nextCustomerCode(), name: customer, phone: '', birthYear: '', note: 'Thêm nhanh từ bán hàng', prepaidBalance: 0 };
-    db.customers.push(nc); customerId = nc.id;
+  if (found) {
+    found.name = custName;
+    found.phone = custPhone;
+    customer = found.name;
+    customerId = found.id;
+  } else {
+    const nc = { id: id(), code: nextCustomerCode(), name: custName, gender: 'Nữ', phone: custPhone, birthYear: '', note: '', prepaidBalance: 0 };
+    db.customers.push(nc);
+    found = nc;
+    customerId = nc.id;
   }
 
   const subtotal = cartSubtotal();
@@ -3883,7 +3936,7 @@ function checkout(){
   });
   save();
   cart=[];
-  saleCustomerValue='Khách lẻ';
+  saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;
   const autoPrint = localStorage.getItem('ly_md_auto_print') === '1';
   render();
   if (autoPrint) {
@@ -4571,7 +4624,7 @@ function calCardHtml(a, compact=false){
     ? ''
     : `background:${col.bg};border-left-color:${col.border};color:${col.text};`;
   const staffLabel = a.staff || 'Chưa phân công';
-  const sessionLabel = `Buổi ${a.session||1}/${a.total||1}`;
+  const sessionLabel = a.isBookingOnly ? 'Đặt hẹn' : `Buổi ${a.session||1}/${a.total||1}`;
 
   return `<div class="apt-card ${isDone?'done':''} ${isCancel?'cancel':''}" style="${styleAttr}" draggable="true" ondragstart="calDragStart(event,'apt',${a.id})" onclick="event.stopPropagation();calEdit(${a.id})" title="Bấm để sửa · Kéo thả để đổi lịch">
     <div class="apt-card-head">
@@ -4649,6 +4702,7 @@ function calendarPage(){
     </select>
     <input id="calFilterQInput" placeholder="🔍 Tìm tên khách / dịch vụ / BS..." value="${esc(calFilterQ)}" oninput="calFilterQ=this.value;calendarPage()">
     <button onclick="calNew('${calView==='day'?calDay:isoLocal(new Date())}','08:00')">+ Thêm lịch hẹn</button>
+    <button type="button" class="secondary" onclick="calQuickBookingModal('${calView==='day'?calDay:isoLocal(new Date())}')">Đặt hẹn</button>
   </div>`;
 
   const body = calView==='month' ? calMonthView() : calView==='week' ? calWeekView() : calDayView();
@@ -4850,6 +4904,68 @@ function calNew(date, time, preset){
     total: 1,
     status: 'booked',
     ...(preset||{})
+  });
+}
+
+function calQuickBookingModal(defaultDate){
+  const staffOpts = calStaffOptions().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  modal('Đặt hẹn', `
+    <div class="formgrid">
+      <div class="field full">
+        <label>Tên khách hàng <span style="color:var(--red);">*</span></label>
+        <input name="bkCustomer" placeholder="Nhập tên khách đặt hẹn..." required autofocus>
+      </div>
+      <div class="field full">
+        <label>Ghi chú <span style="color:var(--red);">*</span></label>
+        <input name="bkNote" placeholder="VD: Đặt hẹn nặn mụn..." required>
+      </div>
+      <div class="field">
+        <label>Ngày đặt hẹn <span style="color:var(--red);">*</span></label>
+        <input name="bkDate" type="date" value="${esc(defaultDate || isoLocal(new Date()))}" required>
+      </div>
+      <div class="field">
+        <label>Giờ đặt hẹn <span style="color:var(--red);">*</span></label>
+        <input name="bkTime" type="time" value="09:00" required>
+      </div>
+      <div class="field full">
+        <label>Người phụ trách</label>
+        <select name="bkStaff">
+          <option value="">Chưa phân công</option>
+          ${staffOpts}
+        </select>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:8px;">Lịch đặt hẹn độc lập chỉ hiển thị trên lịch để theo dõi, không tự tạo hồ sơ khách hàng hay hóa đơn.</p>
+  `, 'Lưu đặt hẹn');
+
+  submitModal(t => {
+    const custName = val(t, 'bkCustomer').trim();
+    const note = val(t, 'bkNote').trim();
+    const bkDate = val(t, 'bkDate');
+    const bkTime = val(t, 'bkTime') || '09:00';
+    const staff = val(t, 'bkStaff') || '';
+    if(!custName || !note || !bkDate) throw Error('Vui lòng nhập đầy đủ Tên khách hàng, Ghi chú và Ngày đặt hẹn.');
+
+    const newApt = {
+      id: id(),
+      isBookingOnly: true,
+      customerId: null,
+      customerName: custName,
+      serviceName: note,
+      date: bkDate,
+      time: bkTime,
+      staff,
+      status: 'booked',
+      session: 1,
+      total: 1,
+      note,
+      packageId: null
+    };
+    const warn = calStaffConflict(newApt, null);
+    if(warn && !confirm('⚠️ Cảnh báo trùng giờ:\n' + warn + '\n\nBạn vẫn muốn lưu lịch đặt hẹn này?')){
+      throw Error('Đã hủy để chọn lại giờ khác.');
+    }
+    db.appointments.push(newApt);
   });
 }
 
@@ -5095,7 +5211,7 @@ function calModal(a){
     if(!a2.customerName || !a2.serviceName || !a2.date || !a2.time || a2.session<1 || a2.total<a2.session){
       throw Error('Vui lòng kiểm tra tên khách, liệu trình/dịch vụ, ngày giờ và số buổi.');
     }
-    calPrepareCustomer(a2);
+    if(a.isBookingOnly){ a2.isBookingOnly = true; a2.customerId = null; } else { calPrepareCustomer(a2); }
     const orderErr = calCheckChronoOrder(a2, editAppointment);
     if(orderErr) throw Error('⚠️ ' + orderErr);
     const warn=calStaffConflict(a2, editAppointment);
@@ -5226,6 +5342,7 @@ function payrollShiftMonth(delta){
 }
 
 function getAptCommission(a){
+  if(a && a.isBookingOnly) return 0;
   const sid = Number(a.serviceId || 0);
   const sname = (a.serviceName || '').replace(/\s+/g, ' ').toLowerCase().trim();
   let item = null;
@@ -6388,8 +6505,13 @@ function loadItemsToCart(items, custName) {
     });
   });
   cartRender();
-  saleCustomerValue = custName || 'Khách lẻ';
+  saleCustomerValue = custName || '';
+  const matchedAi = custName ? db.customers.find(c => (c.name||'').toLowerCase().trim() === custName.toLowerCase().trim()) : null;
+  saleCustomerSelectedId = matchedAi ? matchedAi.id : null;
+  saleCustomerPhoneValue = matchedAi ? (matchedAi.phone || '') : '';
   const cust = $('#saleCustomer');
+  const phoneInp = $('#saleCustomerPhone');
+  if (phoneInp) phoneInp.value = saleCustomerPhoneValue;
   if (cust) { cust.value = saleCustomerValue; saleDebtHint(); }
   alert(`Đã nạp ${cart.length} món từ đề xuất AI vào hóa đơn của ${custName || 'Khách lẻ'}!`);
 }
