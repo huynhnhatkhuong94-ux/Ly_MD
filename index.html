@@ -789,7 +789,7 @@ const saleStatusLabel=s=>({paid:'Đã thanh toán',partial:'Trả trước · c�
 const saleStatusClass=s=>({paid:'st-paid',partial:'st-partial',debt:'st-debt'}[saleStatus(s)]);
 const customerDebt=name=>db.sales.filter(s=>s.customer&&s.customer.toLowerCase().trim()===String(name||'').toLowerCase().trim()).reduce((sum,s)=>sum+Number(s.debt||0),0);
 
-let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerSelectedId=null;
+let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerAddressValue='', gbCustomerSelectedId=null, gbStatusFilter='all';
 
 const effectivePrice = p => {
   const pr = Number(p.price);
@@ -1102,7 +1102,7 @@ function render(){
   (pageRouter[view] || dashboard)();
 }
 
-function go(k){if(!allowed(k))return;cancelWaitPopover();prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerSelectedId=null;render()}
+function go(k){if(!allowed(k))return;cancelWaitPopover();prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
 function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
 
 let dashYear = new Date().getFullYear();
@@ -4023,6 +4023,7 @@ function setGbGroup(grp){
   gbGroupFilter = grp;
   const ce = $('#gbCustomer'); if(ce) gbCustomerValue = ce.value;
   const pe = $('#gbCustomerPhone'); if(pe) gbCustomerPhoneValue = pe.value;
+  const ae = $('#gbCustomerAddress'); if(ae) gbCustomerAddressValue = ae.value;
   giftBoxPage();
 }
 
@@ -4059,9 +4060,11 @@ function pickGbCustomer(cid){
   gbCustomerSelectedId = c.id;
   gbCustomerValue = c.name || '';
   gbCustomerPhoneValue = c.phone || '';
-  const el = $('#gbCustomer'), pEl = $('#gbCustomerPhone');
+  gbCustomerAddressValue = c.address || '';
+  const el = $('#gbCustomer'), pEl = $('#gbCustomerPhone'), aEl = $('#gbCustomerAddress');
   if(el) el.value = gbCustomerValue;
   if(pEl) pEl.value = gbCustomerPhoneValue;
+  if(aEl) aEl.value = gbCustomerAddressValue;
   const menu = $('#gbCustomerDD');
   if(menu) menu.style.display = 'none';
 }
@@ -4076,6 +4079,10 @@ function onGbPhoneInput(valStr){
       if(!($('#gbCustomer')?.value || '').trim()){
         gbCustomerValue = matched.name || '';
         const el = $('#gbCustomer'); if(el) el.value = gbCustomerValue;
+      }
+      if(!($('#gbCustomerAddress')?.value || '').trim() && matched.address){
+        gbCustomerAddressValue = matched.address;
+        const aEl = $('#gbCustomerAddress'); if(aEl) aEl.value = gbCustomerAddressValue;
       }
     } else if(gbCustomerSelectedId){
       const cur = db.customers.find(c => Number(c.id) === Number(gbCustomerSelectedId));
@@ -4197,15 +4204,11 @@ function gbCartRender(){
 function giftBoxReceiptHTML(gb){
   const shop = db.shopInfo || {};
   const cust = db.customers.find(c => Number(c.id) === Number(gb.customerId));
-  const rows = (gb.items || []).map(it => {
-    const lineListed = Number(it.listedPrice || 0) * Number(it.qty || 1);
-    return `<tr>
-      <td>${esc(it.name)}${Number(it.qty) > 1 ? ` <span class="muted">×${it.qty}</span>` : ''}</td>
+  const rows = (gb.items || []).map(it => `<tr>
+      <td>${esc(it.name)}</td>
       <td class="num">${it.qty}</td>
       <td class="num">${money(it.listedPrice)}</td>
-      <td class="num">${money(lineListed)}</td>
-    </tr>`;
-  }).join('');
+    </tr>`).join('');
   return `<div class="receipt">
     <h1>${esc(shop.name || 'LYMD BEAUTY')}</h1>
     <p class="rsub">${esc(shop.address || '')}</p>
@@ -4215,8 +4218,9 @@ function giftBoxReceiptHTML(gb){
     <p class="rmeta">Mã phiếu: ${esc(gb.code)} · Ngày: ${date(gb.at)}</p>
     <p class="rmeta">KH: ${esc(gb.customer)}${cust ? (' · ' + esc(cust.code)) : ''}</p>
     ${gb.phone ? `<p class="rmeta">SĐT: ${esc(gb.phone)}</p>` : ''}
+    ${gb.address ? `<p class="rmeta">Đ/c: ${esc(gb.address)}</p>` : ''}
     <table>
-      <thead><tr><th>Sản phẩm</th><th class="num">SL</th><th class="num">Giá niêm yết</th><th class="num">Thành tiền</th></tr></thead>
+      <thead><tr><th>Sản phẩm</th><th class="num">SL</th><th class="num">Giá niêm yết</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="rtot">
@@ -4235,18 +4239,434 @@ function printGiftBoxInvoice(gbid){
   window.print();
 }
 
+function gbStatusOf(g){
+  return (g && g.status) ? g.status : 'confirmed';
+}
+
 function deleteGiftBoxSale(gbid){
   const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
   if(!gb) return;
-  if(!confirm(`Bạn chắc chắn muốn xóa hóa đơn Gift box ${gb.code} của khách "${gb.customer}"?\n(Tồn kho sản phẩm sẽ được hoàn trả lại kho.)`)) return;
-  (gb.items || []).forEach(it => {
-    const prod = db.products.find(p => Number(p.id) === Number(it.id));
-    if(prod){
-      prod.stock = Number(prod.stock || 0) + Number(it.qty || 0);
-      db.stockMoves.push({ id: id(), at: today(), product: prod.name, type: 'in', qty: Number(it.qty || 0), by: user.name + ' (Hủy Gift box)' });
-    }
-  });
+  const isCons = gbStatusOf(gb) === 'consulting' && gb.stockDeducted !== true;
+  const msg = isCons
+    ? `Bạn chắc chắn muốn xóa phiếu tư vấn Gift box ${gb.code} của khách "${gb.customer}"?`
+    : `Bạn chắc chắn muốn xóa hóa đơn Gift box ${gb.code} của khách "${gb.customer}"?\n(Tồn kho sản phẩm sẽ được hoàn trả lại kho.)`;
+  if(!confirm(msg)) return;
+  if(!isCons){
+    (gb.items || []).forEach(it => {
+      const prod = db.products.find(p => Number(p.id) === Number(it.id));
+      if(prod){
+        prod.stock = Number(prod.stock || 0) + Number(it.qty || 0);
+        db.stockMoves.push({ id: id(), at: today(), product: prod.name, type: 'in', qty: Number(it.qty || 0), by: user.name + ' (Hủy Gift box)' });
+      }
+    });
+  }
   db.giftBoxSales = (db.giftBoxSales || []).filter(x => Number(x.id) !== Number(gbid));
+  save();
+  giftBoxPage();
+}
+
+function getGiftBoxQuoteSource(gbid){
+  if(gbid){
+    const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
+    if(gb){
+      return {
+        items: gb.items || [],
+        custName: gb.customer || '',
+        custPhone: gb.phone || '',
+        custAddr: gb.address || '',
+        listedTotal: Number(gb.listedTotal || 0),
+        finalTotal: Number(gb.finalTotal || 0),
+        at: gb.at || today()
+      };
+    }
+  }
+  const listedTotal = gbCart.reduce((s, x) => s + Number(x.listedPrice || 0) * Number(x.qty || 1), 0);
+  const sellSubtotal = gbCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+  const surcharge = Math.max(parseMoney($('#gbSurcharge')?.value ?? gbSurcharge), 0);
+  return {
+    items: gbCart,
+    custName: ($('#gbCustomer')?.value || gbCustomerValue || '').trim(),
+    custPhone: ($('#gbCustomerPhone')?.value || gbCustomerPhoneValue || '').trim(),
+    custAddr: ($('#gbCustomerAddress')?.value || gbCustomerAddressValue || '').trim(),
+    listedTotal,
+    finalTotal: sellSubtotal + surcharge,
+    at: new Date().toISOString()
+  };
+}
+
+function openGiftBoxTempQuoteModal(gbid = null){
+  const q = getGiftBoxQuoteSource(gbid);
+  if(!q.items.length) return alert('Chưa có sản phẩm nào trong Gift box.');
+  const shop = db.shopInfo || {};
+  const custName = q.custName, custPhone = q.custPhone, custAddr = q.custAddr;
+  const listedTotal = q.listedTotal, finalTotal = q.finalTotal;
+  const nowStr = date(q.at);
+
+  const rowsHtml = q.items.map((it, idx) => `
+    <tr>
+      <td style="padding:9px 8px;border-bottom:1px solid #EFE7DC;color:#231F1D;">
+        <span style="color:#8C827B;font-size:12px;margin-right:4px;">${idx+1}.</span><b>${esc(it.name)}</b>
+      </td>
+      <td style="padding:9px 8px;border-bottom:1px solid #EFE7DC;text-align:center;font-weight:600;color:#5A514C;">${it.qty}</td>
+      <td style="padding:9px 8px;border-bottom:1px solid #EFE7DC;text-align:right;font-weight:600;color:#231F1D;white-space:nowrap;">${money(it.listedPrice)}</td>
+    </tr>
+  `).join('');
+
+  modal('Phiếu Tạm Gift box (Chụp ảnh / Tải gửi khách)', `
+    <div id="gbTempQuoteCard" style="background:linear-gradient(180deg,#FAF7F2 0%,#FFFFFF 100%);border:1.5px solid #D8C5AF;border-radius:16px;padding:22px 20px;color:#231F1D;box-shadow:0 10px 28px rgba(35,31,29,.08);position:relative;overflow:hidden;">
+      <div style="position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#835E3C,#C89F74,#835E3C);"></div>
+      <div style="text-align:center;margin-bottom:14px;">
+        <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:700;color:#7C5838;letter-spacing:.4px;">✦ ${esc(shop.name || 'LYMD BEAUTY')}</div>
+        <div style="font-size:11.5px;color:#8C827B;margin-top:2px;">${esc(shop.address || '')}${shop.phone ? ' · ĐT: ' + esc(shop.phone) : ''}</div>
+        <div style="display:inline-block;margin-top:10px;padding:4px 14px;border-radius:99px;background:#F3EAE0;color:#7C5838;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;">Phiếu Tạm Tính Gift Box</div>
+        <div style="font-size:11.5px;color:#8C827B;margin-top:5px;">Ngày lập: ${nowStr}</div>
+      </div>
+
+      ${(custName || custPhone || custAddr) ? `
+        <div style="background:#FFFFFF;border:1px solid #E8E0D6;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.55;">
+          ${custName ? `<div>Khách hàng: <b>${esc(custName)}</b>${custPhone ? ' · ' + esc(custPhone) : ''}</div>` : (custPhone ? `<div>SĐT: <b>${esc(custPhone)}</b></div>` : '')}
+          ${custAddr ? `<div style="color:#5A514C;">Địa chỉ: ${esc(custAddr)}</div>` : ''}
+        </div>` : ''}
+
+      <table style="width:100%;min-width:0;border-collapse:collapse;font-size:13px;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #E8E0D6;">
+        <thead>
+          <tr style="background:#F4EFE8;color:#5A514C;">
+            <th style="padding:8px;text-align:left;font-size:12px;border-bottom:1px solid #E8E0D6;">Sản phẩm</th>
+            <th style="padding:8px;text-align:center;font-size:12px;border-bottom:1px solid #E8E0D6;width:44px;">SL</th>
+            <th style="padding:8px;text-align:right;font-size:12px;border-bottom:1px solid #E8E0D6;">Giá niêm yết</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div style="margin-top:14px;background:#FFFFFF;border:1px solid #E2D5C5;border-radius:12px;padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#5A514C;padding-bottom:6px;border-bottom:1px dashed #E8E0D6;">
+          <span>Tổng tiền giá niêm yết</span>
+          <b style="text-decoration:line-through;color:#8C827B;">${money(listedTotal)}</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;">
+          <span style="font-size:14px;font-weight:700;color:#231F1D;">Tổng tiền giá bán Gift box</span>
+          <b style="font-size:19px;font-weight:800;color:#9A714B;">${money(finalTotal)}</b>
+        </div>
+      </div>
+
+      <div style="text-align:center;font-size:11.5px;color:#8C827B;margin-top:12px;">
+        Phiếu tạm tính chưa xuất hóa đơn · Trân trọng cảm ơn Quý khách
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button type="button" style="flex:1;" onclick="downloadGiftBoxTempImage(${gbid || 'null'})">Tải ảnh phiếu tạm (.png)</button>
+      <button type="button" class="secondary" onclick="closeModal()">Đóng</button>
+    </div>
+  `, 'Đóng');
+
+  // Hide default modal submit actions so our clean 2-button bar handles it
+  const act = $('#modalForm .actions');
+  if(act) act.style.display = 'none';
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
+
+function downloadGiftBoxTempImage(gbid = null){
+  const q = getGiftBoxQuoteSource(gbid);
+  if(!q.items.length) return;
+  const shop = db.shopInfo || {};
+  const custName = q.custName, custPhone = q.custPhone, custAddr = q.custAddr;
+  const listedTotal = q.listedTotal, finalTotal = q.finalTotal;
+
+  const W = 760;
+  const scale = 2;
+  const pad = 36;
+  const rowH = 44;
+  const hasCust = !!(custName || custPhone || custAddr);
+  const H = 250 + (hasCust ? 68 : 0) + (q.items.length * rowH) + 150;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+
+  // Background
+  ctx.fillStyle = '#FAF7F2';
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer card border
+  ctx.strokeStyle = '#D8C5AF';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
+
+  // Top gold accent bar
+  const grad = ctx.createLinearGradient(14, 0, W - 14, 0);
+  grad.addColorStop(0, '#835E3C');
+  grad.addColorStop(0.5, '#C89F74');
+  grad.addColorStop(1, '#835E3C');
+  ctx.fillStyle = grad;
+  ctx.fillRect(14, 14, W - 28, 6);
+
+  let y = 58;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#7C5838';
+  ctx.font = 'bold 28px Georgia, serif';
+  ctx.fillText('✦ ' + (shop.name || 'LYMD BEAUTY'), W / 2, y);
+  y += 24;
+  ctx.fillStyle = '#8C827B';
+  ctx.font = '13px sans-serif';
+  ctx.fillText((shop.address || '') + (shop.phone ? ' · ĐT: ' + shop.phone : ''), W / 2, y);
+  y += 30;
+
+  ctx.fillStyle = '#F3EAE0';
+  ctx.fillRect(W / 2 - 125, y - 20, 250, 28);
+  ctx.fillStyle = '#7C5838';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('PHIẾU TẠM TÍNH GIFT BOX', W / 2, y - 2);
+  y += 22;
+  ctx.fillStyle = '#8C827B';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('Ngày lập: ' + date(new Date().toISOString()), W / 2, y);
+  y += 24;
+
+  if(hasCust){
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(pad, y, W - pad * 2, 54);
+    ctx.strokeStyle = '#E8E0D6';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, y, W - pad * 2, 54);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#231F1D';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText((custName ? 'Khách hàng: ' + custName : '') + (custPhone ? '  ·  ' + custPhone : ''), pad + 14, y + 21);
+    if(custAddr){
+      ctx.fillStyle = '#5A514C';
+      ctx.font = '12.5px sans-serif';
+      ctx.fillText('Địa chỉ: ' + custAddr, pad + 14, y + 41);
+    }
+    y += 68;
+  }
+
+  // Table header
+  ctx.fillStyle = '#F4EFE8';
+  ctx.fillRect(pad, y, W - pad * 2, 36);
+  ctx.strokeStyle = '#E8E0D6';
+  ctx.strokeRect(pad, y, W - pad * 2, 36);
+  ctx.fillStyle = '#5A514C';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Sản phẩm', pad + 14, y + 23);
+  ctx.textAlign = 'center';
+  ctx.fillText('SL', W - pad - 170, y + 23);
+  ctx.textAlign = 'right';
+  ctx.fillText('Giá niêm yết', W - pad - 14, y + 23);
+  y += 36;
+
+  // Table rows
+  q.items.forEach((it, idx) => {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(pad, y, W - pad * 2, rowH);
+    ctx.strokeStyle = '#EFE7DC';
+    ctx.strokeRect(pad, y, W - pad * 2, rowH);
+    ctx.fillStyle = '#231F1D';
+    ctx.font = '600 13.5px sans-serif';
+    ctx.textAlign = 'left';
+    const label = `${idx + 1}. ${it.name}`;
+    ctx.fillText(label.length > 48 ? label.slice(0, 47) + '…' : label, pad + 14, y + 27);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5A514C';
+    ctx.fillText(String(it.qty), W - pad - 170, y + 27);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#231F1D';
+    ctx.fillText(money(it.listedPrice), W - pad - 14, y + 27);
+    y += rowH;
+  });
+
+  y += 18;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(pad, y, W - pad * 2, 86);
+  ctx.strokeStyle = '#E2D5C5';
+  ctx.strokeRect(pad, y, W - pad * 2, 86);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#5A514C';
+  ctx.font = '14px sans-serif';
+  ctx.fillText('Tổng tiền giá niêm yết', pad + 16, y + 30);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#8C827B';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText(money(listedTotal), W - pad - 16, y + 30);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#231F1D';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText('Tổng tiền giá bán Gift box', pad + 16, y + 66);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#9A714B';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.fillText(money(finalTotal), W - pad - 16, y + 66);
+
+  y += 116;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#8C827B';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('Phiếu tạm tính chưa xuất hóa đơn · Trân trọng cảm ơn Quý khách', W / 2, y);
+
+  const link = document.createElement('a');
+  link.download = `Phieu_tam_Gift_box_${isoLocal(new Date())}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function saveGiftBoxConsulting(){
+  if(!gbCart.length) return;
+  const custName = ($('#gbCustomer')?.value || '').trim();
+  const custPhone = ($('#gbCustomerPhone')?.value || '').trim();
+  const custAddr = ($('#gbCustomerAddress')?.value || '').trim();
+  if(!custName && !custPhone) return alert('Vui lòng nhập Tên khách hàng hoặc Số điện thoại đang tư vấn.');
+
+  const listedTotal = gbCart.reduce((s, x) => s + Number(x.listedPrice || 0) * Number(x.qty || 1), 0);
+  const sellSubtotal = gbCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+  const surcharge = Math.max(parseMoney($('#gbSurcharge')?.value ?? gbSurcharge), 0);
+  const finalTotal = sellSubtotal + surcharge;
+  const payMethod = $('#gbPayMethod')?.value || 'Tiền mặt';
+
+  const gbid = id();
+  const gbCode = 'GB-' + String(gbid).padStart(4, '0');
+  const items = gbCart.map(x => ({
+    id: x.id,
+    name: x.name,
+    price: Number(x.price || 0),
+    listedPrice: Number(x.listedPrice || 0),
+    qty: Number(x.qty || 1)
+  }));
+
+  if(!Array.isArray(db.giftBoxSales)) db.giftBoxSales = [];
+  db.giftBoxSales.push({
+    id: gbid,
+    code: gbCode,
+    at: today(),
+    status: 'consulting',
+    stockDeducted: false,
+    customer: custName || custPhone,
+    customerId: gbCustomerSelectedId || null,
+    phone: custPhone,
+    address: custAddr,
+    items,
+    listedTotal,
+    sellSubtotal,
+    surcharge,
+    finalTotal,
+    payMethod,
+    by: user.name
+  });
+  save();
+
+  gbCart = [];
+  gbSurcharge = '';
+  gbCustomerValue = '';
+  gbCustomerPhoneValue = '';
+  gbCustomerAddressValue = '';
+  gbCustomerSelectedId = null;
+  gbStatusFilter = 'all';
+
+  giftBoxPage();
+  setTimeout(() => {
+    const hb = $('#gbHistoryBox');
+    if(hb) hb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+
+function finalizeGiftBoxConfirmation(gb, custName, custPhone, custAddr){
+  for(const x of (gb.items || [])){
+    const prod = db.products.find(p => Number(p.id) === Number(x.id));
+    if(prod && Number(prod.stock || 0) < Number(x.qty || 1)){
+      throw Error('Không đủ tồn kho: ' + x.name);
+    }
+  }
+
+  const cleanPhone = custPhone.replace(/\s+/g, '').trim();
+  let found = db.customers.find(c => String(c.phone || '').replace(/\s+/g, '').trim() === cleanPhone)
+    || (gb.customerId ? db.customers.find(c => Number(c.id) === Number(gb.customerId)) : null)
+    || db.customers.find(c => (c.name || '').toLowerCase().trim() === custName.toLowerCase());
+
+  if(found){
+    found.name = custName;
+    found.phone = custPhone;
+    found.address = custAddr;
+    gb.customer = found.name;
+    gb.customerId = found.id;
+  } else {
+    const nc = { id: id(), code: nextCustomerCode(), name: custName, gender: 'Nữ', phone: custPhone, address: custAddr, birthYear: '', note: '', prepaidBalance: 0 };
+    db.customers.push(nc);
+    gb.customer = nc.name;
+    gb.customerId = nc.id;
+  }
+  gb.phone = custPhone;
+  gb.address = custAddr;
+
+  if(gb.stockDeducted !== true){
+    (gb.items || []).forEach(it => {
+      const prod = db.products.find(p => Number(p.id) === Number(it.id));
+      if(prod){
+        prod.stock = Number(prod.stock || 0) - Number(it.qty || 1);
+        db.stockMoves.push({ id: id(), at: today(), product: prod.name, type: 'sale', qty: -Number(it.qty || 1), note: `Gift box ${gb.code}`, by: user.name });
+      }
+    });
+    gb.stockDeducted = true;
+  }
+  gb.status = 'confirmed';
+  gb.confirmedAt = today();
+  save();
+  giftBoxPage();
+  setTimeout(() => printGiftBoxInvoice(gb.id), 100);
+}
+
+function confirmGiftBoxOrder(gbid){
+  const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
+  if(!gb) return;
+  const curName = (gb.customer || '').trim();
+  const curPhone = (gb.phone || '').trim();
+  const curAddr = (gb.address || '').trim();
+
+  if(curName && curPhone && curAddr){
+    try{
+      finalizeGiftBoxConfirmation(gb, curName, curPhone, curAddr);
+    }catch(err){ alert(err.message); }
+    return;
+  }
+
+  modal(`Chốt đơn & Xuất hóa đơn ${esc(gb.code)}`, `
+    <div style="background:#FAF6F0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;">
+      <div>Tổng giá bán Gift box: <b style="color:var(--gold);">${money(gb.finalTotal || 0)}</b></div>
+      <div class="muted small">Vui lòng nhập đầy đủ Tên, Số điện thoại và Địa chỉ để xuất hóa đơn chính thức.</div>
+    </div>
+    <div class="formgrid">
+      <div class="field full">
+        <label>Tên khách hàng <span style="color:var(--red);">*</span></label>
+        <input name="gbConfName" value="${esc(curName)}" required autofocus>
+      </div>
+      <div class="field">
+        <label>Số điện thoại <span style="color:var(--red);">*</span></label>
+        <input name="gbConfPhone" value="${esc(curPhone)}" required>
+      </div>
+      <div class="field">
+        <label>Địa chỉ <span style="color:var(--red);">*</span></label>
+        <input name="gbConfAddr" value="${esc(curAddr)}" placeholder="Nhập địa chỉ giao / nhận hàng..." required>
+      </div>
+    </div>
+  `, 'Chốt đơn & In hóa đơn');
+
+  submitModal(t => {
+    const cName = val(t, 'gbConfName').trim();
+    const cPhone = val(t, 'gbConfPhone').trim();
+    const cAddr = val(t, 'gbConfAddr').trim();
+    if(!cName || !cPhone || !cAddr) throw Error('Vui lòng nhập đầy đủ Tên, Số điện thoại và Địa chỉ.');
+    finalizeGiftBoxConfirmation(gb, cName, cPhone, cAddr);
+  });
+}
+
+function markGiftBoxShipped(gbid){
+  const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
+  if(!gb) return;
+  gb.status = 'shipped';
+  gb.shippedAt = today();
   save();
   giftBoxPage();
 }
@@ -4260,8 +4680,10 @@ function checkoutGiftBox(){
 
   const custName = ($('#gbCustomer')?.value || '').trim();
   const custPhone = ($('#gbCustomerPhone')?.value || '').trim();
+  const custAddr = ($('#gbCustomerAddress')?.value || '').trim();
   if(!custName) return alert('Vui lòng nhập Tên khách hàng trước khi xuất hóa đơn Gift box.');
   if(!custPhone) return alert('Vui lòng nhập Số điện thoại khách hàng trước khi xuất hóa đơn Gift box.');
+  if(!custAddr) return alert('Vui lòng nhập Địa chỉ khách hàng trước khi xuất hóa đơn Gift box.');
 
   const cleanPhone = custPhone.replace(/\s+/g, '').trim();
   let found = db.customers.find(c => String(c.phone || '').replace(/\s+/g, '').trim() === cleanPhone)
@@ -4273,10 +4695,11 @@ function checkoutGiftBox(){
   if(found){
     found.name = custName;
     found.phone = custPhone;
+    found.address = custAddr;
     customer = found.name;
     customerId = found.id;
   } else {
-    const nc = { id: id(), code: nextCustomerCode(), name: custName, gender: 'Nữ', phone: custPhone, birthYear: '', note: '', prepaidBalance: 0 };
+    const nc = { id: id(), code: nextCustomerCode(), name: custName, gender: 'Nữ', phone: custPhone, address: custAddr, birthYear: '', note: '', prepaidBalance: 0 };
     db.customers.push(nc);
     customerId = nc.id;
   }
@@ -4313,6 +4736,7 @@ function checkoutGiftBox(){
     customer,
     customerId,
     phone: custPhone,
+    address: custAddr,
     items,
     listedTotal,
     sellSubtotal,
@@ -4328,6 +4752,7 @@ function checkoutGiftBox(){
   gbSurcharge = '';
   gbCustomerValue = '';
   gbCustomerPhoneValue = '';
+  gbCustomerAddressValue = '';
   gbCustomerSelectedId = null;
 
   const autoPrint = localStorage.getItem('ly_md_auto_print') === '1';
@@ -4368,6 +4793,12 @@ function giftBoxPage(){
               value="${esc(gbCustomerPhoneValue)}"
               oninput="onGbPhoneInput(this.value)">
           </div>
+          <div class="field full">
+            <label>Địa chỉ <span class="muted small">(bắt buộc khi Chốt đơn &amp; xuất hóa đơn)</span></label>
+            <input id="gbCustomerAddress" autocomplete="off" placeholder="Nhập địa chỉ giao / nhận Gift box..."
+              value="${esc(gbCustomerAddressValue)}"
+              oninput="gbCustomerAddressValue=this.value">
+          </div>
         </div>
 
         <div class="field" style="margin-top:10px;">
@@ -4407,30 +4838,70 @@ function giftBoxPage(){
             <input type="checkbox" style="width:auto;" ${localStorage.getItem('ly_md_auto_print')==='1'?'checked':''} onchange="localStorage.setItem('ly_md_auto_print', this.checked?'1':'0')">
             Tự động in phiếu ngay khi xuất hóa đơn (GPOS G303)
           </label>
-          <button id="gbCheckoutBtn" style="width:100%;margin-top:12px;" ${!gbCart.length?'disabled':''} onclick="checkoutGiftBox()">Xuất hóa đơn Gift box</button>
-          <p class="hint" style="margin-top:8px;">Khi in cho khách, hóa đơn chỉ hiển thị Tên SP, Giá niêm yết, Tổng giá niêm yết và Tổng giá bán Gift box.</p>
+          <button type="button" id="gbCheckoutBtn" style="width:100%;margin-top:12px;" ${!gbCart.length?'disabled':''} onclick="saveGiftBoxConsulting()">Chốt sản phẩm tư vấn</button>
+          <p class="hint" style="margin-top:8px;">Bấm <b>Chốt sản phẩm tư vấn</b> để lưu xuống bảng Lịch sử Gift box (trạng thái <b>Đang tư vấn</b>) — tại đó bạn có thể xuất Phiếu tạm, Chốt đơn hoặc Đóng &amp; Gửi hàng.</p>
         </div>
       </div>
     </div>
 
-    <div class="box" style="margin-top:16px;">
-      <h2>Lịch sử hóa đơn Gift box đã tạo</h2>
+    <div id="gbHistoryBox" class="box" style="margin-top:16px;">
+      <div class="toolbar" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Lịch sử Gift box</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${(() => {
+            const allGb = db.giftBoxSales || [];
+            const cntAll = allGb.length;
+            const cntCons = allGb.filter(x => gbStatusOf(x) === 'consulting').length;
+            const cntConf = allGb.filter(x => gbStatusOf(x) === 'confirmed').length;
+            const cntShip = allGb.filter(x => gbStatusOf(x) === 'shipped').length;
+            const opts = [
+              ['all', `Tất cả (${cntAll})`],
+              ['consulting', `Đang tư vấn (${cntCons})`],
+              ['confirmed', `Đã chốt (${cntConf})`],
+              ['shipped', `Đã đóng & Gửi hàng (${cntShip})`]
+            ];
+            return opts.map(([k, lbl]) => `<button type="button" class="sale-grp-btn ${gbStatusFilter===k?'active':''}" onclick="gbStatusFilter='${k}';giftBoxPage()">${lbl}</button>`).join('');
+          })()}
+        </div>
+      </div>
       ${table(
-        ['Mã phiếu','Ngày','Khách hàng','SĐT','Tổng giá niêm yết','Phụ thu','Tổng giá bán Gift box','Thanh toán','Thao tác'],
-        (db.giftBoxSales || []).slice().reverse().map(g => `<tr>
-          <td><b>${esc(g.code)}</b></td>
-          <td>${date(g.at)}</td>
-          <td>${esc(g.customer)}</td>
-          <td>${esc(g.phone||'—')}</td>
-          <td>${money(g.listedTotal||0)}</td>
-          <td class="muted">${money(g.surcharge||0)}</td>
-          <td><b style="color:var(--gold);">${money(g.finalTotal||0)}</b></td>
-          <td>${esc(g.payMethod||'Tiền mặt')}</td>
-          <td style="white-space:nowrap;">
-            <button class="secondary" onclick="printGiftBoxInvoice(${g.id})">In phiếu</button>
-            <button class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>
-          </td>
-        </tr>`)
+        ['Mã phiếu','Ngày','Khách hàng','SĐT','Địa chỉ','Tổng giá niêm yết','Phụ thu','Tổng giá bán Gift box','Trạng thái','Thao tác'],
+        (db.giftBoxSales || []).slice().reverse().filter(g => gbStatusFilter === 'all' || gbStatusOf(g) === gbStatusFilter).map(g => {
+          const st = gbStatusOf(g);
+          const stBadge = st === 'consulting'
+            ? '<span class="tag" style="background:#F3EAE0;color:#7C5838;">Đang tư vấn</span>'
+            : st === 'confirmed'
+            ? '<span class="tag" style="background:#FFF3DC;color:#9A6312;">Đã chốt</span>'
+            : '<span class="tag" style="background:#E5F3EC;color:#1F6F58;">Đã đóng &amp; Gửi hàng</span>';
+          let actBtns = '';
+          if(st === 'consulting'){
+            actBtns = `
+              <button type="button" class="secondary" onclick="openGiftBoxTempQuoteModal(${g.id})">Phiếu tạm</button>
+              <button type="button" onclick="confirmGiftBoxOrder(${g.id})">Chốt đơn</button>
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+          } else if(st === 'confirmed'){
+            actBtns = `
+              <button type="button" style="background:var(--green);" onclick="markGiftBoxShipped(${g.id})">Đóng &amp; Gửi hàng</button>
+              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+          } else {
+            actBtns = `
+              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+          }
+          return `<tr>
+            <td><b>${esc(g.code)}</b></td>
+            <td>${date(g.at)}</td>
+            <td>${esc(g.customer)}</td>
+            <td>${esc(g.phone||'—')}</td>
+            <td class="small">${esc(g.address||'—')}</td>
+            <td>${money(g.listedTotal||0)}</td>
+            <td class="muted">${money(g.surcharge||0)}</td>
+            <td><b style="color:var(--gold);">${money(g.finalTotal||0)}</b></td>
+            <td>${stBadge}</td>
+            <td style="white-space:nowrap;">${actBtns}</td>
+          </tr>`;
+        })
       )}
     </div>`;
 
@@ -7028,9 +7499,11 @@ function applyAllCombosToCart(target = 'sales') {
     const matchedAi = custName ? db.customers.find(c => (c.name||'').toLowerCase().trim() === custName.toLowerCase().trim()) : null;
     gbCustomerSelectedId = matchedAi ? matchedAi.id : null;
     gbCustomerPhoneValue = matchedAi ? (matchedAi.phone || '') : '';
-    const ce = $('#gbCustomer'), pe = $('#gbCustomerPhone');
+    gbCustomerAddressValue = matchedAi ? (matchedAi.address || '') : '';
+    const ce = $('#gbCustomer'), pe = $('#gbCustomerPhone'), ae = $('#gbCustomerAddress');
     if (ce) ce.value = gbCustomerValue;
     if (pe) pe.value = gbCustomerPhoneValue;
+    if (ae) ae.value = gbCustomerAddressValue;
     alert(`Đã nạp ${gbCart.length} sản phẩm từ đề xuất AI vào Gift box${custName ? ' cho ' + custName : ''}!`);
     return;
   }
