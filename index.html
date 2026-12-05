@@ -75,24 +75,21 @@ input:focus,select:focus,textarea:focus,button:focus-visible{
 }
 .login-stage{
   position:relative;width:min(420px,100%);
-  transform-style:preserve-3d;
-  transition:transform .28s var(--ease);
-  will-change:transform;
 }
 .login-backplate{
   position:absolute;inset:10px -10px -12px 10px;border-radius:20px;
   background:linear-gradient(135deg,#2A2320 0%,#1D1917 100%);
   border:1px solid rgba(200,159,116,.35);
   box-shadow:0 26px 56px rgba(29,25,23,.22);
-  transform:translateZ(-28px) rotate(-1.5deg);
-  pointer-events:none;
+  transform:rotate(-1.5deg);
+  transition:transform .28s var(--ease);
+  pointer-events:none;z-index:0;
 }
 .loginbox{
-  position:relative;width:100%;background:linear-gradient(180deg,#FFFFFF 0%,#FCF9F4 100%);
+  position:relative;z-index:1;width:100%;background:linear-gradient(180deg,#FFFFFF 0%,#FCF9F4 100%);
   padding:34px 30px 30px;border-radius:18px;
   border:1px solid #DFD3C3;
   box-shadow:0 20px 50px rgba(35,31,29,.12), inset 0 1px 0 rgba(255,255,255,.9);
-  transform:translateZ(18px);
 }
 .login-emblem{
   width:46px;height:46px;border-radius:14px;margin-bottom:14px;
@@ -100,7 +97,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{
   background:linear-gradient(135deg,#B5895E 0%,#835E3C 100%);
   border:1px solid rgba(255,255,255,.45);
   box-shadow:0 10px 22px rgba(131,94,60,.28), inset 0 1px 1px rgba(255,255,255,.4);
-  transform:translateZ(26px);
 }
 .login-btn-3d{
   width:100%;margin:14px 0 4px;padding:12px 16px !important;font-size:14px !important;
@@ -181,7 +177,7 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .overlay{position:fixed;inset:0;background:rgba(29,25,23,.52);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:40}
 .modal{background:#fff;width:min(620px,100%);max-height:90dvh;overflow:auto;border-radius:18px;padding:24px;border:1px solid var(--line);box-shadow:0 24px 64px rgba(29,25,23,.2)}
-.modal.modal-wide{width:min(1260px,96vw)}
+.modal.modal-wide{width:min(1420px,97vw)}
 .cust-detail-grid{display:grid;grid-template-columns:264px minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .cust-history-rows{display:flex;flex-direction:column;gap:14px}
 .cust-history-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
@@ -789,7 +785,7 @@ const saleStatusLabel=s=>({paid:'Đã thanh toán',partial:'Trả trước · c�
 const saleStatusClass=s=>({paid:'st-paid',partial:'st-partial',debt:'st-debt'}[saleStatus(s)]);
 const customerDebt=name=>db.sales.filter(s=>s.customer&&s.customer.toLowerCase().trim()===String(name||'').toLowerCase().trim()).reduce((sum,s)=>sum+Number(s.debt||0),0);
 
-let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerAddressValue='', gbCustomerSelectedId=null, gbStatusFilter='all';
+let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', prodSearchQ='', saleHistoryFilter='', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerAddressValue='', gbCustomerSelectedId=null, gbStatusFilter='all';
 
 const effectivePrice = p => {
   const pr = Number(p.price);
@@ -946,26 +942,27 @@ async function login(){
   const u=db.users.find(x=>x.username===$('#username').value.trim()&&x.password===$('#password').value&&x.active);
   if(!u){alert('Sai tài khoản, mật khẩu hoặc tài khoản bị khóa');return}
   user=u;sessionStorage.setItem(SESSION,String(u.id));
+  if($('#rememberLoginChk')?.checked) localStorage.setItem(SESSION,String(u.id));
+  else localStorage.removeItem(SESSION);
   view=allowed('dashboard')?'dashboard':Object.keys(menuItems).find(allowed);
   render();
 }
 
 function tiltLoginCard(e){
   if(window.innerWidth <= 768) return;
+  const bp = $('.login-backplate');
   const st = $('#loginStage');
-  if(!st) return;
+  if(!bp || !st) return;
   const r = st.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width - 0.5;
   const y = (e.clientY - r.top) / r.height - 0.5;
-  const rx = Math.max(-5, Math.min(5, -y * 8));
-  const ry = Math.max(-5, Math.min(5, x * 8));
-  st.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+  bp.style.transform = `translate(${(-x * 10).toFixed(1)}px, ${(-y * 10).toFixed(1)}px) rotate(${(-1.5 + x * 2).toFixed(2)}deg)`;
 }
 function resetLoginCard(){
-  const st = $('#loginStage');
-  if(st) st.style.transform = 'rotateX(0deg) rotateY(0deg)';
+  const bp = $('.login-backplate');
+  if(bp) bp.style.transform = 'rotate(-1.5deg)';
 }
-function logout(){sessionStorage.removeItem(SESSION);user=null;render()}
+function logout(){sessionStorage.removeItem(SESSION);localStorage.removeItem(SESSION);user=null;render()}
 
 function render(){
   if(!user){
@@ -980,6 +977,9 @@ function render(){
             <p class="sub" style="margin:4px 0 20px;">Spa • Thẩm mỹ • Mỹ phẩm</p>
             <div class="field"><label>Tài khoản</label><input id="username" autocomplete="off" value="" placeholder="Nhập tên tài khoản..."></div>
             <div class="field"><label>Mật khẩu</label><input id="password" type="password" autocomplete="current-password" value="" placeholder="Nhập mật khẩu..."></div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);cursor:pointer;margin:6px 0 4px;user-select:none;">
+              <input id="rememberLoginChk" type="checkbox" style="width:auto;" checked> Ghi nhớ đăng nhập
+            </label>
             <button type="submit" class="login-btn-3d">Đăng nhập</button>
           </form>
         </div>
@@ -1867,7 +1867,9 @@ function groupHeadRow({ name, count, open, colspan, onclick, actionHtml, canEdit
 function productTabBody(canEdit){
   const groups = [...(db.productGroups || [])];
   db.products.forEach(p => { const c = (p.category || 'Khác').trim(); if (!groups.includes(c)) groups.push(c); });
+  const qProd = vnNorm((prodSearchQ || '').trim());
   const filterFn = p => {
+    if (qProd && !vnNorm((p.name||'') + ' ' + (p.sku||'') + ' ' + (p.category||'')).includes(qProd)) return false;
     const ep = effectivePrice(p);
     if (prodPriceFilter === 'under500') return ep > 0 && ep < 500000;
     if (prodPriceFilter === '500to1m') return ep >= 500000 && ep <= 1000000;
@@ -1875,7 +1877,7 @@ function productTabBody(canEdit){
     if (prodPriceFilter === 'over2m') return ep > 2000000;
     return true;
   };
-  const filtering = ['under500','500to1m','1mto2m','over2m'].includes(prodPriceFilter);
+  const filtering = !!qProd || ['under500','500to1m','1mto2m','over2m'].includes(prodPriceFilter);
   let rows = '';
   groups.forEach(grp => {
     let items = db.products.filter(p => (p.category || 'Khác').trim() === grp).filter(filterFn);
@@ -1950,10 +1952,12 @@ function serviceTabBody(canEdit){
   const sGroups = [...(db.serviceGroups && db.serviceGroups.length ? db.serviceGroups : SVC_GROUPS)];
   const groupOf = sv => sv.group;
   const groups = [...sGroups];
+  const qSvc = vnNorm((prodSearchQ || '').trim());
   let rows = '';
   groups.forEach(grp => {
-    const items = db.services.filter(sv => groupOf(sv) === grp);
-    const open = svcExpanded.has(grp);
+    const items = db.services.filter(sv => groupOf(sv) === grp && (!qSvc || vnNorm(sv.name||'').includes(qSvc)));
+    if (qSvc && items.length === 0) return;
+    const open = svcExpanded.has(grp) || !!qSvc;
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 7, canEdit, scope: 'svc', onclick: `toggleFixedGroup('svc','${grpJs}')`,
       actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('svc','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
@@ -1998,10 +2002,12 @@ function serviceTabBody(canEdit){
 
 function treatmentTabBody(canEdit){
   const tGroups = [...(db.treatmentGroups && db.treatmentGroups.length ? db.treatmentGroups : TR_GROUPS)];
+  const qTr = vnNorm((prodSearchQ || '').trim());
   let rows = '';
   tGroups.forEach(grp => {
-    const items = db.treatments.filter(t => t.group === grp);
-    const open = trExpanded.has(grp);
+    const items = db.treatments.filter(t => t.group === grp && (!qTr || vnNorm(t.name||'').includes(qTr)));
+    if (qTr && items.length === 0) return;
+    const open = trExpanded.has(grp) || !!qTr;
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 8, canEdit, scope: 'tr', onclick: `toggleFixedGroup('tr','${grpJs}')`,
       actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('tr','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
@@ -2047,6 +2053,8 @@ function treatmentTabBody(canEdit){
 
 function productsAndServicesPage(){
   const canEdit = ['owner','manager'].includes(user.role);
+  const hadFocus = document.activeElement && document.activeElement.id === 'psSearchInput';
+  const curPos = hadFocus ? document.activeElement.selectionStart : null;
   let body;
   if (prodPageTab === 'treatment') body = treatmentTabBody(canEdit);
   else if (prodPageTab === 'service') body = serviceTabBody(canEdit);
@@ -2055,13 +2063,18 @@ function productsAndServicesPage(){
     <div class="box">
       <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
         <h2 style="margin:0;">Liệu trình, Dịch vụ & Sản phẩm</h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1;justify-content:flex-end;min-width:240px;">
+          <input id="psSearchInput" style="max-width:280px;" placeholder="Tìm theo tên hoặc mã SKU..." value="${esc(prodSearchQ)}" oninput="prodSearchQ=this.value; productsAndServicesPage()">
           ${canEdit ? `<input type="file" id="psExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCatalogExcel(this)"><button type="button" class="secondary" onclick="$('#psExcelInput').click()">Nạp Excel</button>` : ''}
           <button type="button" class="secondary" onclick="exportCatalogExcel()">Xuất Excel</button>
         </div>
       </div>
       <div style="margin-top:14px;">${prodTabsBar()}<div style="padding-top:4px;">${body}</div></div>
     </div>`;
+  if (hadFocus) {
+    const inp = $('#psSearchInput');
+    if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
+  }
 }
 
 function modal(title,body,submit,wide=false){
@@ -2848,6 +2861,22 @@ function refundPackageModal(pkgId, custId){
   };
 }
 
+const PKG_COLLAPSED_KEY = 'ly_md_pkg_collapsed';
+function getPkgCollapsedMap(){
+  try{ return JSON.parse(localStorage.getItem(PKG_COLLAPSED_KEY) || '{}') || {}; }catch{ return {}; }
+}
+function togglePkgCollapse(pkgId){
+  const map = getPkgCollapsedMap();
+  const next = !map[String(pkgId)];
+  if(next) map[String(pkgId)] = true;
+  else delete map[String(pkgId)];
+  try{ localStorage.setItem(PKG_COLLAPSED_KEY, JSON.stringify(map)); }catch{}
+  const body = document.getElementById('pkgBody_' + pkgId);
+  const btn = document.getElementById('pkgToggleBtn_' + pkgId);
+  if(body) body.style.display = next ? 'none' : 'block';
+  if(btn) btn.textContent = next ? '▼' : '▲';
+}
+
 function renderPkgProgressCard(pkg, custId, opts = {}){
   const total = Math.max(Number(pkg.totalSessions || 1), 1);
   const apts = (db.appointments || [])
@@ -2856,17 +2885,27 @@ function renderPkgProgressCard(pkg, custId, opts = {}){
   const doneCount = apts.filter(a => a.status === 'done').length;
   const pct = Math.min(Math.round((doneCount / total) * 100), 100);
   const isRefunded = !!pkg.refunded;
+  const isCollapsed = !opts.hideRefund && !!getPkgCollapsedMap()[String(pkg.id)];
 
   let sessionRows = '';
   for (let sNum = 1; sNum <= total; sNum++) {
     const matched = apts.find(a => Number(a.session) === sNum) || apts[sNum - 1];
+    const noteBadge = (matched && matched.note && matched.note.trim())
+      ? `<span style="font-size:11.5px;color:#7C5838;background:#F3EAE0;padding:1px 7px;border-radius:6px;white-space:normal;">Ghi chú: ${esc(matched.note.trim())}</span>`
+      : '';
     if (matched && matched.status === 'done') {
       const doneDateStr = matched.doneAt ? date(matched.doneAt) : fmtDateVN(matched.date);
-      sessionRows += `<div style="font-size:12px; padding:3px 0; color:#1b5e4a;">✅ <b>Buổi ${sNum}/${total}:</b> Hoàn thành ngày <b>${doneDateStr}</b>${matched.staff ? ' · ' + esc(matched.staff) : ''}</div>`;
+      sessionRows += `<div style="font-size:12px; padding:3px 0; color:#1b5e4a; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+        <span>✅ <b>Buổi ${sNum}/${total}:</b> Hoàn thành ngày <b>${doneDateStr}</b>${matched.staff ? ' · ' + esc(matched.staff) : ''}</span>
+        ${noteBadge}
+      </div>`;
     } else if (isRefunded) {
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#c24c50;">↩️ <b>Buổi ${sNum}/${total}:</b> Đã hoàn tiền</div>`;
     } else if (matched) {
-      sessionRows += `<div style="font-size:12px; padding:3px 0; color:#5c4638;">📅 <b>Buổi ${sNum}/${total}:</b> Đã đặt lịch ${fmtDateVN(matched.date)} lúc ${fmtTimeVN(matched.time)}${matched.staff ? ' · ' + esc(matched.staff) : ''}</div>`;
+      sessionRows += `<div style="font-size:12px; padding:3px 0; color:#5c4638; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+        <span>📅 <b>Buổi ${sNum}/${total}:</b> Đã đặt lịch ${fmtDateVN(matched.date)} lúc ${fmtTimeVN(matched.time)}${matched.staff ? ' · ' + esc(matched.staff) : ''}</span>
+        ${noteBadge}
+      </div>`;
     } else {
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#857b77;">⏳ <b>Buổi ${sNum}/${total}:</b> Chưa sắp lịch</div>`;
     }
@@ -2875,21 +2914,26 @@ function renderPkgProgressCard(pkg, custId, opts = {}){
   const canRefund = !opts.hideRefund && !isRefunded && doneCount < total;
 
   return `
-    <div style="background:${isRefunded?'#fff8f8':'#f9fcf9'}; border:1px solid ${isRefunded?'#f0d5d5':'#d5e8dc'}; border-radius:9px; padding:10px; margin-bottom:8px;">
+    <div style="background:${isRefunded?'#fff8f8':'#f9fcf9'}; border:1px solid ${isRefunded?'#f0d5d5':'#d5e8dc'}; border-radius:10px; padding:11px; margin-bottom:8px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <b>${esc(pkg.itemName)}</b>
-        <span class="small muted">Chốt ngày: ${fmtDateVN(pkg.purchasedAt)}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="small muted">Chốt ngày: ${fmtDateVN(pkg.purchasedAt)}</span>
+          ${!opts.hideRefund ? `<button type="button" id="pkgToggleBtn_${pkg.id}" class="secondary" style="padding:2px 7px;min-height:22px;font-size:10px;border-radius:6px;" onclick="togglePkgCollapse(${pkg.id})" title="Thu gọn / Mở rộng chi tiết buổi">${isCollapsed?'▼':'▲'}</button>` : ''}
+        </div>
       </div>
       <div style="margin:7px 0 4px; display:flex; justify-content:space-between; font-size:12px;">
         <span>Tiến độ: <b>${doneCount}/${total} buổi đã làm</b></span>
         <b style="color:${isRefunded?'#c24c50':'var(--green)'};">${isRefunded?'Đã hoàn tiền':pct+'%'}</b>
       </div>
-      <div style="height:8px; background:#e5ece7; border-radius:99px; overflow:hidden; margin-bottom:8px;">
+      <div style="height:8px; background:#e5ece7; border-radius:99px; overflow:hidden; margin-bottom:${isCollapsed?'0':'8px'};">
         <div style="width:${pct}%; height:100%; background:${isRefunded?'#c24c50':'var(--green)'}; border-radius:99px;"></div>
       </div>
-      ${sessionRows}
-      ${isRefunded ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e7caca;font-size:12px;color:#c24c50;"><b>Đã hoàn ${money(pkg.refundAmount||0)}</b> · ${esc(pkg.refundMethod||'')} (${date(pkg.refundAt)})</div>` : ''}
-      ${canRefund ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="danger" style="padding:5px 12px;font-size:12px;" onclick="refundPackageModal(${pkg.id}, ${custId||'null'})">↩️ Hoàn tiền</button></div>` : ''}
+      <div id="pkgBody_${pkg.id}" style="display:${isCollapsed?'none':'block'};">
+        ${sessionRows}
+        ${isRefunded ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e7caca;font-size:12px;color:#c24c50;"><b>Đã hoàn ${money(pkg.refundAmount||0)}</b> · ${esc(pkg.refundMethod||'')} (${date(pkg.refundAt)})</div>` : ''}
+        ${canRefund ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="danger" style="padding:5px 12px;font-size:12px;" onclick="refundPackageModal(${pkg.id}, ${custId||'null'})">↩️ Hoàn tiền</button></div>` : ''}
+      </div>
     </div>`;
 }
 
@@ -2965,6 +3009,12 @@ function editCustomer(i){
               return `<li><b>${esc(it.name)}</b> x ${it.qty} — <span style="color:var(--gold);">${money(it.lineTotal!=null?it.lineTotal:((Number(it.price||0)*Number(it.qty||1))-Number(it.discount||0)))}</span> (${typeLabel})</li>`;
             }).join('')}
           </ul>
+          ${(() => {
+            const discAmt = Number(s.discountAmt != null ? s.discountAmt : Math.max(Number(s.subtotal||s.total) - Number(s.total||0), 0));
+            if(!(discAmt > 0)) return '';
+            const pctLbl = s.discountType === 'pct' && Number(s.discountValue||0) > 0 ? ` (${s.discountValue}%)` : '';
+            return `<div style="font-size:12px;color:#9A6312;margin-top:5px;">Giảm giá dịch vụ${pctLbl}: <b>-${money(discAmt)}</b></div>`;
+          })()}
           <div style="display:flex; justify-content:space-between; font-weight:bold; margin-top:7px; font-size:12.5px; gap:6px; flex-wrap:wrap;">
             <span>Tổng tiền: ${money(s.total)}</span>
             <span>Đã trả: ${money(s.paid||0)}</span>
@@ -2973,7 +3023,7 @@ function editCustomer(i){
         </div>`;
 
       const rightProgress = pkgsForSale.length
-        ? pkgsForSale.map(p => renderPkgProgressCard(p, x.id)).join('')
+        ? `<div>${pkgsForSale.map(p => renderPkgProgressCard(p, x.id)).join('')}</div>`
         : '<div></div>';
 
       pairsHtml += `<div class="cust-history-pair">${saleCard}${rightProgress}</div>`;
@@ -3064,7 +3114,7 @@ function editCustomer(i){
           <h3 style="margin:0; color:var(--gold);">📜 Lịch sử mua hàng</h3>
           <h3 style="margin:0; color:var(--green);">💆 Lịch sử Liệu trình & Tiến độ thực hiện</h3>
         </div>
-        <div style="max-height:60vh; overflow-y:auto; padding-right:4px;">
+        <div style="max-height:70vh; overflow-y:auto; padding-right:4px;">
           ${pairsHtml}
           ${extraRightHtml}
         </div>
@@ -3668,20 +3718,36 @@ function sales(){
     </div>
 
     <div class="box" style="margin-top:16px">
-      <h2>Hóa đơn đã tạo</h2>
-      ${table(['Mã','Ngày','Khách','Tạm tính','Giảm giá','Tổng cộng','Đã trả','Còn nợ','Trạng thái','Thao tác'], db.sales.slice().reverse().map(s=>`<tr>
-        <td>DH${s.id}</td><td>${date(s.at)}</td><td>${esc(s.customer)}</td>
-        <td>${money(s.subtotal||s.total)}</td><td class="muted">${money((s.subtotal||s.total)-s.total)}</td>
-        <td><b>${money(s.total)}</b></td><td>${money(s.paid||0)}</td>
-        <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
-        <td class="${saleStatusClass(s)}">${saleStatusLabel(s)}</td>
-        <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">🖨 In phiếu</button> <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
-      </tr>`))}
+      <div class="toolbar" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Hóa đơn đã tạo</h2>
+        <input id="saleHistSearchInput" style="max-width:280px;" placeholder="Tìm theo tên khách hoặc mã ĐH..." value="${esc(saleHistoryFilter)}" oninput="saleHistoryFilter=this.value; window._keepSaleHistFocus=true; sales()">
+      </div>
+      ${(() => {
+        const qH = vnNorm((saleHistoryFilter || '').trim());
+        const listH = db.sales.slice().reverse().filter(s => {
+          if(!qH) return true;
+          const hay = vnNorm((s.customer||'') + ' ' + (s.code||'') + ' DH' + s.id);
+          return hay.includes(qH);
+        });
+        return table(['Mã','Ngày','Khách','Tạm tính','Giảm giá','Tổng cộng','Đã trả','Còn nợ','Trạng thái','Thao tác'], listH.map(s=>`<tr>
+          <td>DH${s.id}</td><td>${date(s.at)}</td><td>${esc(s.customer)}</td>
+          <td>${money(s.subtotal||s.total)}</td><td class="muted">${money((s.subtotal||s.total)-s.total)}</td>
+          <td><b>${money(s.total)}</b></td><td>${money(s.paid||0)}</td>
+          <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
+          <td class="${saleStatusClass(s)}">${saleStatusLabel(s)}</td>
+          <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">🖨 In phiếu</button> <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
+        </tr>`));
+      })()}
     </div>`;
   renderSalePicker();
   cartRender();
   refreshSaleTotals();
   saleDebtHint();
+  if(window._keepSaleHistFocus){
+    window._keepSaleHistFocus = false;
+    const hi = $('#saleHistSearchInput');
+    if(hi){ hi.focus(); hi.setSelectionRange(hi.value.length, hi.value.length); }
+  }
 }
 
 function currentSaleCustomerObj(){
@@ -4317,7 +4383,7 @@ function openGiftBoxTempQuoteModal(gbid = null){
       <div style="position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#835E3C,#C89F74,#835E3C);"></div>
       <div style="text-align:center;margin-bottom:14px;">
         <div style="font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:700;color:#7C5838;letter-spacing:.4px;">✦ ${esc(shop.name || 'LYMD BEAUTY')}</div>
-        <div style="font-size:11.5px;color:#8C827B;margin-top:2px;">${esc(shop.address || '')}${shop.phone ? ' · ĐT: ' + esc(shop.phone) : ''}</div>
+        ${shop.phone ? `<div style="font-size:12px;color:#5A514C;margin-top:2px;">ĐT: <b>${esc(shop.phone)}</b></div>` : ''}
         <div style="display:inline-block;margin-top:10px;padding:4px 14px;border-radius:99px;background:#F3EAE0;color:#7C5838;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;">Phiếu Tạm Tính Gift Box</div>
         <div style="font-size:11.5px;color:#8C827B;margin-top:5px;">Ngày lập: ${nowStr}</div>
       </div>
@@ -4411,7 +4477,7 @@ function downloadGiftBoxTempImage(gbid = null){
   y += 24;
   ctx.fillStyle = '#8C827B';
   ctx.font = '13px sans-serif';
-  ctx.fillText((shop.address || '') + (shop.phone ? ' · ĐT: ' + shop.phone : ''), W / 2, y);
+  ctx.fillText(shop.phone ? ('ĐT: ' + shop.phone) : '', W / 2, y);
   y += 30;
 
   ctx.fillStyle = '#F3EAE0';
@@ -7631,7 +7697,7 @@ function sbStartRealtime(){
   }, 12000);
 }
 
-try{const uid=Number(sessionStorage.getItem(SESSION));user=db.users.find(x=>x.id===uid&&x.active)||null}catch{}
+try{const uid=Number(sessionStorage.getItem(SESSION)||localStorage.getItem(SESSION));user=db.users.find(x=>x.id===uid&&x.active)||null}catch{}
 render();
 if(sbClient){
   sbPullAll(false);
