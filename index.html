@@ -747,38 +747,7 @@ if(db && db.permissions){
       if(db.permissions[r] && !db.permissions[r].includes('gift_box')) db.permissions[r].push('gift_box');
     });
   }
-  if(!db._svc1PkgMigratedV1){
-    db._svc1PkgMigratedV1 = true;
-    if(!Array.isArray(db.purchasedPackages)) db.purchasedPackages = [];
-    (db.sales || []).forEach(s => {
-      (s.items || []).forEach(it => {
-        if(it.type === 'service'){
-          const exists = db.purchasedPackages.some(p =>
-            Number(p.saleId) === Number(s.id) &&
-            (Number(p.serviceId) === Number(it.id) || String(p.itemName||'').trim() === String(it.name||'').trim())
-          );
-          if(!exists){
-            const cust = (db.customers || []).find(c =>
-              Number(c.id) === Number(s.customerId) ||
-              (c.name || '').toLowerCase().trim() === (s.customer || '').toLowerCase().trim()
-            );
-            db.purchasedPackages.push({
-              id: id(),
-              saleId: s.id,
-              customerId: s.customerId || (cust ? cust.id : null),
-              customerName: s.customer || (cust ? cust.name : ''),
-              itemType: 'service',
-              serviceId: it.id,
-              itemName: it.name,
-              purchasedAt: s.at ? isoLocal(new Date(s.at)) : isoLocal(new Date()),
-              totalSessions: Math.max(1, Number(it.qty || 1))
-            });
-          }
-        }
-      });
-    });
-    try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch{}
-  }
+
 }
 // Thông tin cửa hàng cho phiếu in
 if(!db.shopInfo) db.shopInfo={name:'LYMD BEAUTY',address:'196 Quốc lộ 20, Đức Trọng, Lâm Đồng',phone:'0785495495',website:''};
@@ -893,6 +862,44 @@ const $=s=>document.querySelector(s),
       save=()=>{ localStorage.setItem(KEY,JSON.stringify(db)); if(!_sbApplyingRemote) sbSchedulePush(); },
       id=()=>++db.nextId,
       roleName={owner:'Chủ Spa',manager:'Quản lý',staff:'Nhân viên',cashier:'Thu ngân'};
+
+function ensureService1SessionPackages(){
+  if(!db || db._svc1PkgMigratedV1) return;
+  db._svc1PkgMigratedV1 = true;
+  if(!Array.isArray(db.purchasedPackages)) db.purchasedPackages = [];
+  db.nextId = Number(db.nextId || 200);
+  (db.sales || []).forEach(s => {
+    (s.items || []).forEach(it => {
+      if(it.type === 'service'){
+        const exists = db.purchasedPackages.some(p =>
+          Number(p.saleId) === Number(s.id) &&
+          (Number(p.serviceId) === Number(it.id) || String(p.itemName||'').trim() === String(it.name||'').trim())
+        );
+        if(!exists){
+          const cust = (db.customers || []).find(c =>
+            Number(c.id) === Number(s.customerId) ||
+            (c.name || '').toLowerCase().trim() === (s.customer || '').toLowerCase().trim()
+          );
+          const dObj = s.at ? new Date(s.at) : new Date();
+          const pAt = isNaN(dObj.getTime()) ? new Date().toISOString().slice(0,10) : isoLocal(dObj);
+          db.purchasedPackages.push({
+            id: ++db.nextId,
+            saleId: s.id,
+            customerId: s.customerId || (cust ? cust.id : null),
+            customerName: s.customer || (cust ? cust.name : ''),
+            itemType: 'service',
+            serviceId: it.id,
+            itemName: it.name,
+            purchasedAt: pAt,
+            totalSessions: Math.max(1, Number(it.qty || 1))
+          });
+        }
+      }
+    });
+  });
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch{}
+}
+ensureService1SessionPackages();
 // Thành tiền = Giá bán - Giảm giá (không âm)
 const priceAfterDiscount = x => Math.max(Number(x && x.price || 0) - Number(x && x.discount || 0), 0);
 // Tính tiền giỏ hàng: giảm theo từng hàng, giảm theo hóa đơn (đ hoặc %), tổng & còn nợ
