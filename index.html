@@ -424,6 +424,37 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
   #printArea{display:block !important;width:100%}
   .receipt{width:100%;max-width:76mm;margin:0 auto}
 }
+
+/* ===== Glass: form đăng nhập ===== */
+.login{position:relative}
+.login::before,.login::after{content:'';position:absolute;pointer-events:none;z-index:0}
+.login::before{width:560px;height:560px;left:calc(50% - 600px);top:calc(50% - 360px);background:radial-gradient(closest-side,rgba(200,159,116,.5),rgba(200,159,116,0))}
+.login::after{width:520px;height:520px;left:calc(50% + 120px);top:calc(50% + 40px);background:radial-gradient(closest-side,rgba(122,86,54,.36),rgba(122,86,54,0))}
+.login-stage{z-index:1}
+/* Kính cần có màu phía sau để mờ: tấm nền phía sau chuyển sang champagne → đồng */
+.login-backplate{background:linear-gradient(135deg,#DDC49B 0%,#A9794A 55%,#5A4030 100%);border-color:rgba(255,255,255,.35)}
+.loginbox{
+  background:rgba(255,255,255,.62);
+  -webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 24px 60px rgba(35,31,29,.2),inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px rgba(255,255,255,.2);
+}
+.loginbox .brand{color:#5f4129}
+.loginbox h2,.loginbox label{color:#2d2824}
+.loginbox .sub{color:#4a423b}
+.loginbox input:not([type=checkbox]){background:rgba(255,255,255,.88);border-color:rgba(35,31,29,.16)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .loginbox{background:rgba(255,252,247,.97)}
+}
+
+/* ===== Stagger reveal: các khối xuất hiện lần lượt ===== */
+@keyframes reveal-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.reveal-item{
+  --stagger:180ms; /* khoảng cách giữa 2 khối */
+  animation:reveal-up .5s var(--ease) both;
+  animation-delay:calc(var(--i,0) * var(--stagger));
+}
+@media (prefers-reduced-motion:reduce){.reveal-item{animation:none}}
 </style>
 </head>
 <body>
@@ -993,6 +1024,7 @@ async function login(){
   if($('#rememberLoginChk')?.checked) localStorage.setItem(SESSION,String(u.id));
   else localStorage.removeItem(SESSION);
   view=allowed('dashboard')?'dashboard':Object.keys(menuItems).find(allowed);
+  revealNext=true;
   render();
 }
 
@@ -1148,9 +1180,23 @@ function render(){
     backup: backup
   };
   (pageRouter[view] || dashboard)();
+  if(revealNext){revealNext=false;if(REVEAL_VIEWS.includes(view))staggerReveal()}
 }
 
-function go(k){if(!allowed(k))return;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
+/* Stagger reveal: chỉ chạy khi đổi tab / vừa đăng nhập / mở app, không chạy khi đổi kỳ báo cáo hay đồng bộ */
+let revealNext=true;
+const REVEAL_VIEWS=['dashboard','customers','sales','calendar','users','manuals','ai_consultant','payroll','finance','products_services','gift_box']; // thêm tab khác vào đây nếu muốn, ví dụ 'customers','sales'
+const REVEAL_MAX=10; // khối từ thứ 11 trở đi hiện cùng lúc với khối thứ 10 để tổng thời gian không quá dài
+function staggerReveal(){
+  const c=document.getElementById('content');if(!c)return;
+  const items=[];
+  [...c.children].forEach(el=>{
+    if(el.matches('.dash-kpis,.dash-charts,.dash-three'))items.push(...el.children);else items.push(el);
+  });
+  items.forEach((el,i)=>{el.style.setProperty('--i',Math.min(i,REVEAL_MAX));el.classList.add('reveal-item')});
+  setTimeout(()=>items.forEach(el=>{el.classList.remove('reveal-item');el.style.removeProperty('--i')}),1800);
+}
+function go(k){if(!allowed(k))return;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;revealNext=true;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
 function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
 
 let dashYear = new Date().getFullYear();
