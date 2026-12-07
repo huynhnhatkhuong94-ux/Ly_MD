@@ -207,13 +207,15 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
   .shell{display:block}
   .sidebar{display:none !important}
   .mobile-top-actions{display:flex;align-items:center;gap:6px}
-  .main{padding:14px 14px calc(84px + env(safe-area-inset-bottom))}
+  .main{padding:calc(74px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));overflow-x:hidden}
   .top{
-    position:sticky;top:0;z-index:25;background:rgba(250,247,242,.92);
-    backdrop-filter:blur(10px);margin:-14px -14px 14px;
+    position:fixed;top:0;left:0;right:0;z-index:35;background:rgba(250,247,242,.95);
+    backdrop-filter:blur(12px);margin:0;
     padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
     border-bottom:1px solid var(--line);
   }
+  .cal-zoom-bar{display:inline-flex !important}
+  .cal-zoom-outer{overflow:auto;-webkit-overflow-scrolling:touch;max-height:64dvh;border-radius:12px;touch-action:pan-x pan-y}
   .top h1{font-size:22px}
   .box,.card{padding:14px;border-radius:14px}
   .grid,.formgrid{grid-template-columns:1fr}
@@ -311,6 +313,8 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
 .cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
 @media(max-width:1180px){.cal-layout{grid-template-columns:1fr}}
 .calhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.cal-zoom-bar{display:none;align-items:center;gap:4px}
+.cal-zoom-bar button{padding:5px 9px !important;min-height:30px !important;font-size:12px !important;border-radius:8px !important}
 .calviewtabs{display:flex;gap:6px;flex-wrap:wrap}
 .calviewtabs button{padding:8px 14px;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:var(--surface-2);color:var(--ink-2);font-weight:600}
 .calviewtabs button.active{background:var(--gold);color:#fff;border-color:var(--gold)}
@@ -2333,6 +2337,7 @@ function editProduct(i, defaultGroup){
 }
 
 function deleteCustomer(cid){
+  if(!['owner','manager'].includes(user.role)) return alert('Chỉ Chủ Spa và Quản lý mới có quyền xóa khách hàng.');
   const c = db.customers.find(x => x.id === Number(cid));
   if(!c) return;
   const debt = customerDebt(c.name);
@@ -2384,7 +2389,7 @@ function customers(){
       <td style="white-space:nowrap;" onclick="event.stopPropagation()">
         <button class="secondary" onclick="editCustomer(${x.id})">Sửa</button>
         <button style="background:var(--gold-soft);color:#7C5838;border:1px solid #DFCEBC;" onclick="openPrepaidTopupModal(${x.id})">Nạp tiền</button>
-        <button class="danger" onclick="deleteCustomer(${x.id})">Xóa</button>
+        ${['owner','manager'].includes(user.role)?`<button class="danger" onclick="deleteCustomer(${x.id})">Xóa</button>`:''}
       </td>
     </tr>`;
   });
@@ -5680,6 +5685,33 @@ function showWaitPopover(pkgId, custId, el){
   pop.style.top = top + 'px';
 }
 
+let calZoom = 1, _calPinchDist = null, _calPinchBaseZoom = 1;
+function setCalZoom(z){
+  calZoom = Math.max(0.5, Math.min(2.0, Math.round(z * 100) / 100));
+  const inner = $('#calZoomInner');
+  const pctBtn = $('#calZoomPctBtn');
+  if(inner) inner.style.zoom = calZoom;
+  if(pctBtn) pctBtn.textContent = Math.round(calZoom * 100) + '%';
+}
+function calPinchStart(e){
+  if(e.touches && e.touches.length === 2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    _calPinchDist = Math.hypot(dx, dy);
+    _calPinchBaseZoom = calZoom;
+  }
+}
+function calPinchMove(e){
+  if(e.touches && e.touches.length === 2 && _calPinchDist){
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    setCalZoom(_calPinchBaseZoom * (dist / _calPinchDist));
+  }
+}
+function calPinchEnd(){ _calPinchDist = null; }
+
 function calendarPage(){
   cancelWaitPopover();
   const tabs=[['month','Tháng'],['week','Tuần'],['day','Ngày']];
@@ -5748,7 +5780,14 @@ function calendarPage(){
           <h2 style="margin:0;">Lịch hẹn Spa</h2>
           <div class="muted small" style="margin-top:3px;">Bấm <b>+</b> ở từng ô để thêm nhanh · Kéo thả thẻ để đổi ngày/giờ · Màu xanh lá là buổi đã hoàn thành.</div>
         </div>
-        <div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="calView='${k}';calendarPage()">${l}</button>`).join('')}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="cal-zoom-bar">
+            <button type="button" class="secondary" onclick="setCalZoom(calZoom - 0.15)" title="Thu nhỏ lịch">−</button>
+            <button type="button" class="secondary" id="calZoomPctBtn" onclick="setCalZoom(1)" title="Đưa về 100%">${Math.round(calZoom*100)}%</button>
+            <button type="button" class="secondary" onclick="setCalZoom(calZoom + 0.15)" title="Phóng to lịch">+</button>
+          </div>
+          <div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="calView='${k}';calendarPage()">${l}</button>`).join('')}</div>
+        </div>
       </div>
 
       <div class="calnav">
@@ -5758,7 +5797,11 @@ function calendarPage(){
       </div>
 
       ${filters}
-      ${body}
+      <div id="calZoomOuter" class="cal-zoom-outer" ontouchstart="calPinchStart(event)" ontouchmove="calPinchMove(event)" ontouchend="calPinchEnd()">
+        <div id="calZoomInner" style="zoom:${calZoom};">
+          ${body}
+        </div>
+      </div>
     </div>
 
     <aside class="wait-panel">
