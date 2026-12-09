@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1D1917">
+<meta name="theme-color" content="#181817">
 <title>Ly MD Beauty • Quản lý thẩm mỹ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,213 +20,470 @@
 </script>
 <style>
 :root{
-  --bg:#FAF7F2;
+  /* Palette: Vang dong + Den + Trang + Xam dam + Xam nhat */
+  --app-bg:#F2F2F0;
+  --bg:#F2F2F0;
   --panel:#FFFFFF;
-  --surface-2:#F4EFE8;
-  --ink:#231F1D;
-  --ink-2:#5A514C;
-  --muted:#8C827B;
-  --gold:#9A714B;
-  --gold-hover:#835E3C;
-  --gold-soft:#F3EAE0;
-  --line:#E8E0D6;
+  --surface-2:#E8E8E6;
+  --surface-3:#F7F7F6;
+  --ink:#161615;
+  --ink-2:#4A4A47;
+  --muted:#767672;
+  --gold:#A87B4F;
+  --gold-hover:#8E653E;
+  --gold-ink:#7D5632;
+  --gold-soft:#F4ECE3;
+  --line:#DCDCD9;
+  --line-strong:#C8C8C4;
   --red:#B84A4D;
   --green:#1F6F58;
-  --sidebar-bg:#1D1917;
+  --sidebar-bg:#181817;
+  --sidebar-surface:#262624;
+  --active-surface:#FFFFFF;
+  --active-ink:#161615;
+  --gap:12px;
+  --radius-card:12px;
+  --radius-control:8px;
   --ease:cubic-bezier(0.22,1,0.36,1);
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+
+/* An toan bo thanh cuon nhung van giu kha nang cuon muot */
+*,*::before,*::after{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+
+html,body{margin:0;padding:0;background:var(--app-bg);color:var(--ink)}
 body{
   font:14px/1.5 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
 }
+body:has(.shell){overflow:hidden;background:var(--app-bg)}
+
 button,input,select,textarea{font:inherit}
 button{
-  cursor:pointer;border:0;border-radius:10px;padding:10px 16px;
-  background:var(--gold);color:#fff;font-weight:600;font-size:13.5px;
+  cursor:pointer;border:0;border-radius:var(--radius-control);padding:8px 16px;
+  background:var(--gold);color:#FFFFFF;font-weight:600;font-size:13.5px;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease),opacity .15s var(--ease);
 }
 button:hover:not(:disabled){background:var(--gold-hover)}
 button:active:not(:disabled){transform:scale(0.985)}
 button.secondary{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
-button.secondary:hover:not(:disabled){background:#ECE4DA;color:var(--ink)}
-button.danger{background:#FDF1F1;color:var(--red);border:1px solid #F2D7D8}
+button.secondary:hover:not(:disabled){background:#DEDEDB;color:var(--ink)}
+button.danger{background:#FDF1F1;color:var(--red);border:1px solid #F0D2D3}
 button.danger:hover:not(:disabled){background:#F9E2E2}
 button:disabled{opacity:.45;cursor:not-allowed}
+
 input,select,textarea{
-  padding:10px 12px;border:1px solid #DDD4C9;border-radius:10px;
-  background:#fff;color:var(--ink);max-width:100%;width:100%;
+  padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-control);
+  background:#FFFFFF;color:var(--ink);max-width:100%;width:100%;
   transition:border-color .15s var(--ease),box-shadow .15s var(--ease);
 }
 input:focus,select:focus,textarea:focus,button:focus-visible{
-  outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(154,113,75,.16);
+  outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(168,123,79,.18);
 }
-.lux-ico{width:17px;height:17px;flex-shrink:0;display:inline-block;vertical-align:middle}
+.lux-ico{width:16px;height:16px;flex-shrink:0;display:inline-block;vertical-align:middle}
 
-/* Login 3D Luxury */
+/* Login: Liquid Glass dong bo voi Sidebar & Header */
 .login{
   min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;
-  background:linear-gradient(155deg,#FAF7F2 0%,#EFE7DA 100%);
-  perspective:1200px;overflow:hidden;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(168,123,79,.22), transparent 38%),
+    radial-gradient(circle at 82% 80%, rgba(168,123,79,.16), transparent 42%),
+    radial-gradient(circle at 52% 10%, rgba(255,255,255,.85), transparent 45%),
+    var(--app-bg);
 }
-.login-stage{
-  position:relative;width:min(420px,100%);
-}
-.login-backplate{
-  position:absolute;inset:10px -10px -12px 10px;border-radius:20px;
-  background:linear-gradient(135deg,#2A2320 0%,#1D1917 100%);
-  border:1px solid rgba(200,159,116,.35);
-  box-shadow:0 26px 56px rgba(29,25,23,.22);
-  transform:rotate(-1.5deg);
-  transition:transform .28s var(--ease);
-  pointer-events:none;z-index:0;
-}
+.login-stage{position:relative;width:min(410px,100%)}
+.login-backplate{display:none}
 .loginbox{
-  position:relative;z-index:1;width:100%;background:linear-gradient(180deg,#FFFFFF 0%,#FCF9F4 100%);
-  padding:34px 30px 30px;border-radius:18px;
-  border:1px solid #DFD3C3;
-  box-shadow:0 20px 50px rgba(35,31,29,.12), inset 0 1px 0 rgba(255,255,255,.9);
+  position:relative;width:100%;
+  padding:32px 28px;border-radius:18px;
+  border:1px solid rgba(255,255,255,.26);border-bottom:2px solid var(--gold);
+  background:linear-gradient(155deg, rgba(54,54,52,.80) 0%, rgba(34,34,32,.74) 100%);
+  -webkit-backdrop-filter:blur(24px) saturate(165%);
+  backdrop-filter:blur(24px) saturate(165%);
+  box-shadow:0 24px 60px rgba(22,22,21,.22), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+  color:#F2F2EF;
 }
 .login-emblem{
-  width:46px;height:46px;border-radius:14px;margin-bottom:14px;
-  display:grid;place-items:center;font-size:20px;color:#FAF0E4;
-  background:linear-gradient(135deg,#B5895E 0%,#835E3C 100%);
-  border:1px solid rgba(255,255,255,.45);
-  box-shadow:0 10px 22px rgba(131,94,60,.28), inset 0 1px 1px rgba(255,255,255,.4);
+  width:42px;height:42px;border-radius:12px;margin-bottom:16px;
+  display:grid;place-items:center;font-size:18px;color:#FFFFFF;
+  background:linear-gradient(145deg, #B88B5E 0%, #8E653E 100%);
+  border:1px solid rgba(255,255,255,.35);
+  box-shadow:0 6px 16px rgba(168,123,79,.28);
+}
+.loginbox .brand{color:#FFFFFF}
+.loginbox h2{color:#F2F2EF !important}
+.loginbox label{color:#E4E4DF !important}
+.loginbox .sub{color:#D0D0CA}
+.loginbox input:not([type=checkbox]){
+  background:rgba(255,255,255,.92);border-color:rgba(255,255,255,.35);color:var(--ink);
+}
+.loginbox input:not([type=checkbox]):focus{
+  background:#FFFFFF;border-color:var(--gold);box-shadow:0 0 0 3px rgba(168,123,79,.28);
 }
 .login-btn-3d{
-  width:100%;margin:14px 0 4px;padding:12px 16px !important;font-size:14px !important;
-  background:linear-gradient(180deg,#A67B52 0%,#855F3C 100%) !important;
-  box-shadow:0 6px 0 #68492C, 0 12px 22px rgba(104,73,44,.25);
-  transition:transform .12s var(--ease), box-shadow .12s var(--ease) !important;
+  width:100%;margin:16px 0 4px;padding:12px 16px !important;font-size:14px !important;
+  background:var(--gold) !important;color:#FFFFFF !important;
+  box-shadow:0 4px 14px rgba(168,123,79,.28) !important;
 }
-.login-btn-3d:hover{background:linear-gradient(180deg,#B0855B 0%,#8E6642 100%) !important}
-.login-btn-3d:active{transform:translateY(3px) !important;box-shadow:0 3px 0 #68492C, 0 6px 12px rgba(104,73,44,.2) !important}
-.brand{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;font-weight:700;color:#7C5838;letter-spacing:.2px}
-.sub{color:var(--muted);margin:6px 0 24px;font-size:13px}
+.login-btn-3d:hover{background:var(--gold-hover) !important}
+.login-btn-3d:active{transform:scale(0.99) !important}
+.brand{font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:700;color:var(--ink);letter-spacing:.2px}
+.sub{color:var(--muted);margin:4px 0 20px;font-size:13px}
 .field{display:grid;gap:6px;margin:12px 0}
 .field label{font-size:12.5px;font-weight:600;color:var(--ink-2)}
-.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.hint{font-size:12px;color:var(--muted);line-height:1.55}
 
 /* App Shell */
-.shell{display:flex;min-height:100vh;min-height:100dvh}
-.sidebar{
-  width:244px;background:var(--sidebar-bg);color:#EFE8E0;
-  padding:20px 12px 16px;flex-shrink:0;
-  transition:width .22s var(--ease);
-  position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start;
-  display:flex;flex-direction:column;justify-content:space-between;gap:12px;
-  border-right:1px solid rgba(255,255,255,.06);
+.shell{
+  position:fixed;inset:0;display:grid;
+  grid-template-columns:240px minmax(0,1fr);gap:var(--gap);
+  width:100%;height:100dvh;min-height:0;padding:var(--gap);
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(168,123,79,.16), transparent 36%),
+    radial-gradient(circle at 86% 10%, rgba(255,255,255,.72), transparent 38%),
+    radial-gradient(circle at 40% 90%, rgba(168,123,79,.10), transparent 42%),
+    var(--app-bg);
 }
-.sidebar-top{display:flex;flex-direction:column;gap:2px}
-.sidebar-footer{border-top:1px solid rgba(255,255,255,.08);padding-top:12px;display:flex;flex-direction:column;gap:8px}
-.sf-pill{font-size:12px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.06);color:#E8DFD5;display:flex;align-items:center;gap:8px;word-break:break-word}
-.sf-pill.online{background:rgba(31,111,88,.25);color:#A8E4CE}
-.sf-actions{display:flex;gap:6px}
-.sf-actions button{padding:8px 10px;font-size:12px;border-radius:8px;flex:1;background:rgba(255,255,255,.08);color:#EFE8E0}
-.sf-actions button:hover{background:rgba(255,255,255,.15)}
-.sidebar.collapsed{width:72px !important;padding:20px 10px 16px !important}
+.shell:has(.sidebar.collapsed){grid-template-columns:68px minmax(0,1fr)}
+
+.sidebar{
+  width:auto;min-width:0;height:100%;min-height:0;
+  overflow-x:hidden;overflow-y:auto;
+  padding:16px 12px;
+  border:1px solid rgba(255,255,255,.24);border-radius:var(--radius-card);
+  background:linear-gradient(155deg, rgba(54,54,52,.78) 0%, rgba(34,34,32,.72) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 12px 32px rgba(22,22,21,.14), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+  color:#F2F2EF;
+  display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+  transition:padding .18s var(--ease);
+}
+.sidebar-top{display:flex;flex-direction:column;gap:4px}
+.sidebar-footer{border-top:1px solid rgba(255,255,255,.10);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.sf-pill{
+  font-size:12px;padding:8px 10px;border-radius:var(--radius-control);
+  background:var(--sidebar-surface);border:1px solid rgba(255,255,255,.06);
+  color:#E8E8E6;display:flex;align-items:center;gap:8px;word-break:break-word;
+}
+.sf-pill.online{background:rgba(31,111,88,.22);border-color:rgba(132,206,175,.18);color:#B8EBD7}
+.sf-actions{display:flex;gap:8px}
+.sf-actions button{
+  padding:8px 10px;font-size:12px;border-radius:var(--radius-control);flex:1;
+  background:var(--sidebar-surface);color:#E8E8E6;border:1px solid rgba(255,255,255,.08);
+}
+.sf-actions button:hover{background:#343431;color:#FFFFFF}
+
+.sidebar.collapsed{width:auto !important;padding:16px 8px !important}
 .sidebar.collapsed .brand-text,.sidebar.collapsed .nav-text,.sidebar.collapsed .sf-text{display:none !important}
 .sidebar.collapsed .sf-actions{flex-direction:column}
-.sidebar.collapsed .nav{justify-content:center;padding:10px 8px}
-.sidebar.collapsed .brand-container{justify-content:center}
-.brand-container{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:8px;padding:0 4px}
-.collapse-btn{background:rgba(255,255,255,.08);color:#DFD5CA;border:none;border-radius:8px;padding:6px 8px;cursor:pointer;font-size:11px;flex-shrink:0}
-.collapse-btn:hover{background:rgba(255,255,255,.16)}
+.sidebar.collapsed .nav{justify-content:center;padding:8px}
+.sidebar.collapsed .brand-container{flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:0;margin-bottom:12px}
+.sidebar.collapsed .collapse-btn{width:36px;height:28px;padding:0;display:grid;place-items:center}
+
+.brand-container{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px;padding:0 4px}
+.collapse-btn{
+  background:var(--sidebar-surface);color:#D4D4D0;border:1px solid rgba(255,255,255,.10);
+  border-radius:var(--radius-control);padding:6px 8px;cursor:pointer;font-size:12px;flex-shrink:0;
+}
+.collapse-btn:hover{background:#343431;color:#FFFFFF}
 
 .nav{
   display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;text-align:left;
-  background:transparent;color:#CBBFB4;margin:1px 0;padding:9px 12px;
-  border-radius:10px;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;
+  background:transparent;color:#DCDCD6;margin:0;padding:8px 12px;
+  border-radius:var(--radius-control);font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;
 }
-.nav:hover{background:rgba(255,255,255,.06);color:#FAF7F2}
-.nav.active{background:rgba(154,113,75,.22);color:#FAF0E4;font-weight:600;box-shadow:inset 2px 0 0 #C89F74}
+.nav:hover{background:rgba(255,255,255,.07);color:#FFFFFF}
+.nav.active{
+  background:var(--active-surface);color:var(--active-ink);font-weight:600;
+  box-shadow:inset 3px 0 0 var(--gold),0 2px 8px rgba(0,0,0,.18);
+}
+.nav.active:hover{background:var(--active-surface);color:var(--active-ink)}
 
 .mobile-top-actions,.mobile-bottom-nav,.mobile-drawer-overlay{display:none}
-.drag-handle{cursor:grab;color:#A89A8E;font-weight:700;padding:0 4px;user-select:none;font-size:13px}
+.drag-handle{cursor:grab;color:var(--muted);font-weight:700;padding:0 4px;user-select:none;font-size:13px}
 .drag-handle:active{cursor:grabbing}
-tr.drag-over-row,tr.drag-over-grp{outline:1.5px dashed var(--gold);background:#FAF2E8 !important}
+tr.drag-over-row,tr.drag-over-grp{outline:1.5px dashed var(--gold);background:var(--gold-soft) !important}
 
 /* Main Content */
-.main{flex:1;min-width:0;padding:24px 28px;max-width:1520px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:700;margin:0;color:var(--ink);line-height:1.15}
-h2{font-size:16.5px;font-weight:600;margin:0 0 14px;color:var(--ink)}
-h3{font-size:14px;font-weight:600;margin:0 0 10px;color:var(--ink-2)}
+.main{
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--gap);
+  width:100%;max-width:1560px;min-width:0;min-height:0;height:100%;overflow:hidden;
+  padding:0;margin:0 auto;background:transparent;
+}
+.top{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+  width:100%;min-height:64px;margin:0;padding:12px 20px;
+  border:1px solid rgba(255,255,255,.26);border-bottom:2px solid var(--gold);border-radius:var(--radius-card);
+  background:linear-gradient(155deg, rgba(54,54,52,.78) 0%, rgba(34,34,32,.72) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  color:#FFFFFF;
+  box-shadow:0 10px 28px rgba(22,22,21,.12), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+}
+.top>div:first-child{text-align:left;min-width:0}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;font-weight:700;margin:0;color:var(--ink);line-height:1.15}
+.top h1{color:#FFFFFF}
+.top .muted{color:#D6D6D0}
+h2{font-size:16px;font-weight:600;margin:0 0 12px;color:var(--ink)}
+h3{font-size:14px;font-weight:600;margin:0 0 8px;color:var(--ink-2)}
 .muted{color:var(--muted)}
+
+#content{
+  min-width:0;min-height:0;height:100%;overflow:auto;overscroll-behavior:contain;
+  border:0;border-radius:0;background:transparent;padding:0;
+}
+.shell.dashboard-view #content{
+  border:1px solid var(--line);border-radius:var(--radius-card);
+  background:var(--surface-3);padding:12px;
+}
+
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.card,.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card,.box,.wait-panel,.dash-bar,.kpi-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-card);
+  padding:20px;box-shadow:0 1px 4px rgba(22,22,21,.04);
+}
+.box{overflow:hidden}
 .card b{display:block;font-size:22px;margin-top:8px;font-weight:700}
 .two{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-top:16px}
-.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
-.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:#fff}
-table{border-collapse:collapse;width:100%;min-width:640px}
-th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
-th{color:var(--ink-2);font-weight:600;font-size:12.5px;background:#FAF7F2}
+@media(min-width:1051px){
+  .two.split-scroll-two{height:calc(100dvh - 108px);min-height:500px;align-items:stretch}
+  .two.split-scroll-two>.box{height:100%;overflow-y:auto}
+}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+
+.tablewrap{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:#FFFFFF}
+table{border-collapse:collapse;width:100%;min-width:640px;background:transparent}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
+th{color:var(--ink-2);font-weight:600;font-size:12.5px;background:var(--surface-2)}
+.tablewrap th{position:sticky;top:0;z-index:2}
+table.debt-table{table-layout:fixed;min-width:1020px}
+table.debt-table td{vertical-align:top}
+table.debt-table th:nth-child(1),table.debt-table td:nth-child(1){width:96px;white-space:nowrap}
+table.debt-table th:nth-child(2),table.debt-table td:nth-child(2){width:96px}
+table.debt-table th:nth-child(3),table.debt-table td:nth-child(3){width:180px}
+table.debt-table th:nth-child(4),table.debt-table td:nth-child(4){width:auto}
+table.debt-table th:nth-child(5),table.debt-table td:nth-child(5),
+table.debt-table th:nth-child(6),table.debt-table td:nth-child(6),
+table.debt-table th:nth-child(7),table.debt-table td:nth-child(7){width:118px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+table.debt-table th:nth-child(8),table.debt-table td:nth-child(8){width:112px;white-space:nowrap;text-align:center}
+.debt-items-list{display:flex;flex-direction:column;gap:4px}
+.debt-item-row{display:grid;grid-template-columns:minmax(0,1fr) 40px 106px 76px;gap:6px;align-items:baseline;font-size:12.5px;line-height:1.38}
+.debt-item-name{min-width:0;color:var(--ink)}
+.debt-item-qty{white-space:nowrap;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.debt-item-price{white-space:nowrap;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.debt-item-type{white-space:nowrap;text-align:right;color:var(--muted);font-size:11.5px}
 tbody tr:last-child td{border-bottom:0}
-tbody tr:hover td{background:#FCF9F5}
-td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
-.tag{display:inline-flex;align-items:center;gap:4px;background:var(--gold-soft);color:#7C5838;border-radius:99px;padding:4px 9px;font-size:12px;font-weight:500}
+tbody tr:hover td{background:var(--surface-3)}
+td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radius-control)}
+
+.tag{display:inline-flex;align-items:center;gap:4px;background:var(--gold-soft);color:var(--gold-ink);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600}
 .bad{color:var(--red);font-weight:600}.good{color:var(--green);font-weight:600}
 .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .formgrid .field{margin:0}.full{grid-column:1/-1}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.overlay{position:fixed;inset:0;background:rgba(29,25,23,.52);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:40}
-.modal{background:#fff;width:min(620px,100%);max-height:90dvh;overflow:auto;border-radius:18px;padding:24px;border:1px solid var(--line);box-shadow:0 24px 64px rgba(29,25,23,.2)}
-.modal.modal-wide{width:min(1420px,97vw)}
-.cust-detail-grid{display:grid;grid-template-columns:264px minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.cust-history-rows{display:flex;flex-direction:column;gap:14px}
+
+.overlay{position:fixed;inset:0;background:rgba(22,22,21,.56);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:1300}
+.modal{position:relative;z-index:1301;background:#FFFFFF;width:min(620px,100%);max-height:90dvh;overflow:auto;border-radius:16px;padding:24px;border:1px solid var(--line);box-shadow:0 24px 64px rgba(22,22,21,.24)}
+.modal.modal-wide{width:min(1420px,96vw)}
+.cust-detail-grid{display:grid;grid-template-columns:264px minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.cust-history-rows{display:flex;flex-direction:column;gap:12px}
 .cust-history-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:1020px){.cust-detail-grid,.cust-history-pair{grid-template-columns:1fr}}
-.modal header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.modal header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .modal header h2{margin:0;font-size:17px}
-.modal header button{background:var(--surface-2);color:var(--ink-2);padding:6px 10px;border-radius:8px}
+.modal header button{background:var(--surface-2);color:var(--ink-2);padding:6px 10px;border-radius:var(--radius-control)}
 .empty{text-align:center;padding:32px;color:var(--muted)}
-.pill{border:1px solid var(--line);border-radius:10px;padding:10px}
+.pill{border:1px solid var(--line);border-radius:var(--radius-control);padding:10px}
 .line{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
 .small{font-size:12px}.hide{display:none!important}
 
-/* Custom sleek scrollbar for Mac/Windows */
-::-webkit-scrollbar{width:6px;height:6px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#D5CBC0;border-radius:99px}
-::-webkit-scrollbar-thumb:hover{background:#B8AA9C}
+/* Header Tools Panels (Desktop & MacBook) */
+.customer-tools-panel,.calendar-tools-panel,.catalog-tools-panel,.dashboard-tools-panel{
+  display:flex;align-items:center;gap:8px;width:auto;max-width:100%;min-height:48px;
+  padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:#FFFFFF;color:var(--ink);
+}
+.customer-tools-panel.collapsed,.calendar-tools-panel.collapsed,.catalog-tools-panel.collapsed,.dashboard-tools-panel.collapsed{
+  width:40px;padding:4px;overflow:hidden;
+}
+.customer-tools-panel.collapsed .customer-toolbar,
+.calendar-tools-panel.collapsed .calendar-tools-row,
+.catalog-tools-panel.collapsed .catalog-tools-row,
+.dashboard-tools-panel.collapsed .dashboard-tools-row{display:none}
+.customer-tools-toggle{
+  flex:0 0 32px;width:32px;height:32px;padding:0!important;border:0;
+  background:var(--surface-2)!important;color:var(--ink-2)!important;font-size:20px!important;line-height:1;border-radius:var(--radius-control)!important;
+}
+.customer-tools-toggle:hover{background:#DCDCD9!important;color:var(--ink)!important}
+.customer-toolbar,.calendar-tools-row,.catalog-tools-row,.dashboard-tools-row{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;
+}
+.customer-filters,.customer-actions,.catalog-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#customerSearchInput{width:26ch;min-width:180px;height:36px;padding:6px 10px;font-size:13.5px}
+.catalog-search{width:24ch;min-width:180px;height:36px;padding:6px 10px;font-size:13.5px}
+.customer-filters select,.dashboard-tools-row select{width:auto;min-width:130px;height:36px;padding:6px 10px;font-size:13.5px}
+.customer-actions button,.catalog-actions button,.dashboard-tools-row button,.calendar-tools-row button{height:36px;padding:6px 12px;font-size:13px;white-space:nowrap}
 
-/* Responsive Tablet / Laptop */
-@media(max-width:1440px){.main{padding:20px 22px}th,td{padding:10px}}
-@media(max-width:1180px){.wait-panel{position:static !important}}
-@media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr !important}.main{padding:16px 18px}}
+@media(min-width:1051px){
+  .shell.customers-view .top,.shell.calendar-view .top,.shell.catalog-view .top,.shell.dashboard-view .top{
+    display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;
+  }
+  .shell.customers-view .top>div:first-child,
+  .shell.calendar-view .top>div:first-child,
+  .shell.catalog-view .top>div:first-child,
+  .shell.dashboard-view .top>div:first-child{
+    justify-self:start;
+  }
+  #customerHeaderTools,#calendarHeaderTools,#catalogHeaderTools,#dashboardHeaderTools{
+    grid-column:2;justify-self:center;display:flex;justify-content:center;align-items:center;min-width:0;max-width:100%;
+  }
+}
+@media(max-width:1240px) and (min-width:1051px){
+  .shell.customers-view .top,.shell.calendar-view .top,.shell.catalog-view .top,.shell.dashboard-view .top{
+    grid-template-columns:auto minmax(0,1fr);
+  }
+  #customerHeaderTools,#calendarHeaderTools,#catalogHeaderTools,#dashboardHeaderTools{
+    grid-column:2;justify-self:center;
+  }
+}
 
-/* Responsive iPhone & Mobile */
+/* Catalog (San pham & Dich vu): scrollable list + pinned bottom dock */
+.shell.catalog-view #content,.shell.finance-view #content{display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.finance-top-block{flex-shrink:0}
+.catalog-main-box{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:16px 20px}
+.catalog-body-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.catalog-body-wrap>div:first-child{flex-shrink:0;margin:0 0 12px !important}
+.catalog-body-wrap>.tablewrap{flex:1 1 auto;min-height:0;overflow:auto}
+.catalog-body-wrap table{border-collapse:separate !important;border-spacing:0 !important}
+.catalog-body-wrap .ps-group-row.open{border-top:0 !important}
+.catalog-body-wrap .ps-group-row.open td{
+  position:sticky;top:0;z-index:6;height:46px;
+  padding-top:0 !important;padding-bottom:0 !important;
+  background:#FAF5EE !important;border-bottom:1px solid var(--line);
+  box-shadow:0 -2px 0 #FAF5EE;
+}
+.catalog-body-wrap .ps-col-head th{
+  position:sticky;top:calc(var(--ps-grp-h, 46px) - 1px);z-index:5;
+  background:#F6EFE7 !important;border-bottom:1px solid var(--line);
+  box-shadow:0 -2px 0 #F6EFE7;
+}
+.catalog-bottom-dock{
+  flex-shrink:0;align-self:center;display:inline-flex;align-items:center;gap:6px;
+  padding:6px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.26);
+  background:linear-gradient(155deg, rgba(54,54,52,.82) 0%, rgba(34,34,32,.78) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 10px 28px rgba(22,22,21,.16), inset 0 1px 0 rgba(255,255,255,.32);
+}
+.catalog-dock-btn{
+  padding:8px 20px;border-radius:10px;font-size:13.5px;font-weight:600;
+  background:transparent;color:#E4E4DF;border:0;
+}
+.catalog-dock-btn:hover:not(.active){background:rgba(255,255,255,.10);color:#FFFFFF}
+.catalog-dock-btn.active{
+  background:var(--gold);color:#FFFFFF;
+  box-shadow:0 2px 10px rgba(168,123,79,.36);
+}
+@media(max-width:768px){
+  .catalog-main-box{padding:12px}
+  .catalog-bottom-dock{width:100%;justify-content:center}
+  .catalog-dock-btn{flex:1;padding:8px 10px;min-height:36px}
+}
+
+/* Customer table sticky header with Liquid Glass & full height */
+.shell.customers-view #content{display:flex;flex-direction:column}
+#content .customer-table-wrap{flex:1 1 auto;height:100%;max-height:none;overflow:auto !important}
+#content .customer-table-wrap thead{
+  position:sticky;top:0;z-index:5;
+  background:linear-gradient(155deg, rgba(54,54,52,.78) 0%, rgba(34,34,32,.72) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 6px 18px rgba(22,22,21,.10), inset 0 1px 0 rgba(255,255,255,.32);
+}
+#content .customer-table-wrap thead th{
+  position:static;background:transparent !important;color:#F5F5F2 !important;
+  border-bottom:2px solid var(--gold) !important;white-space:nowrap;
+  padding:14px 12px;font-size:15px;line-height:1.3;font-weight:600;
+}
+#content .customer-table-wrap th:first-child,#content .customer-table-wrap td:first-child{
+  padding-left:20px;
+}
+#content .customer-table-wrap th:nth-child(8),#content .customer-table-wrap td:nth-child(8){
+  text-align:center;
+}
+#content .customer-table-wrap th:last-child,#content .customer-table-wrap td:last-child{
+  padding-right:20px;text-align:right;width:1%;white-space:nowrap;
+}
+#content .customer-table-wrap th:last-child{
+  text-align:center;
+}
+#content .customer-table-wrap td:last-child button:last-child{
+  margin-right:0;
+}
+@media(max-width:768px){
+  .shell.customers-view #content{display:block}
+  #content .customer-table-wrap{height:auto;max-height:none}
+}
+
+/* Responsive Tablet / MacBook */
+@media(max-width:1320px){
+  .shell{grid-template-columns:216px minmax(0,1fr)}
+  #customerSearchInput,.catalog-search{width:200px}
+}
+@media(max-width:1180px){
+  .wait-panel{position:static !important}
+  .cal-layout,.cal-layout.wait-collapsed{grid-template-columns:minmax(0,1fr) !important}
+  .wait-panel{max-height:340px;overflow:auto}
+  .wait-panel.collapsed{flex-direction:row;justify-content:space-between;padding:10px 14px}
+  .wait-panel.collapsed .wait-collapsed-badge{writing-mode:horizontal-tb;padding:0}
+}
+@media(max-width:1050px){
+  .shell{grid-template-columns:200px minmax(0,1fr)}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .two{grid-template-columns:1fr !important}
+  .top{padding:12px 16px}
+  .customer-tools-panel,.calendar-tools-panel,.catalog-tools-panel,.dashboard-tools-panel{width:100%;margin:0 auto 12px;justify-content:center}
+}
+
+/* Responsive iPhone & Android (Giu zoom: 0.5 theo yeu cau) */
 @media(max-width:768px){
   input,select,textarea{font-size:16px !important;padding:10px 12px}
-  .shell{display:block}
+  body:has(.shell){overflow:hidden}
+  .shell{position:fixed;inset:0;display:block;padding:0;height:100dvh;overflow:hidden}
   .sidebar{display:none !important}
-  .mobile-top-actions{display:flex;align-items:center;gap:6px}
+  .mobile-top-actions{display:none !important}
   .main{
-    position:fixed;
-    top:calc(64px + env(safe-area-inset-top));
-    bottom:calc(62px + env(safe-area-inset-bottom));
-    left:0;right:0;
-    padding:14px;
-    overflow:auto;-webkit-overflow-scrolling:touch;
-    touch-action:pan-x pan-y;
+    position:fixed;display:grid;grid-template-rows:minmax(0,1fr);gap:0;
+    top:calc(44px + env(safe-area-inset-top));
+    bottom:calc(60px + env(safe-area-inset-bottom));
+    left:0;right:0;height:auto;max-width:none;padding:8px;overflow:hidden;
   }
   .top{
-    position:fixed;top:0;left:0;right:0;z-index:35;background:rgba(250,247,242,.96);
-    backdrop-filter:blur(12px);margin:0;
-    height:calc(64px + env(safe-area-inset-top));
+    position:fixed;top:0;left:0;right:0;z-index:35;
+    height:calc(44px + env(safe-area-inset-top));min-height:0;
     padding:env(safe-area-inset-top) 14px 0;
-    border-bottom:1px solid var(--line);
+    border-radius:0 0 12px 12px;border-left:0;border-right:0;border-top:0;
+    display:flex;align-items:center;justify-content:center;
   }
-  .top h1{font-size:22px}
-  .box,.card{padding:14px;border-radius:14px}
+  .top>div:first-child{width:100%;text-align:center;overflow:hidden}
+  .top h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .muted{display:none}
+  #content{height:100%;min-height:0;overflow:auto;padding:0;border-radius:0}
+  .shell.dashboard-view #content{padding:10px;border-radius:12px}
+  #content .customer-table-wrap{max-height:none}
+  .box,.card{padding:14px;border-radius:12px}
   .grid,.formgrid{grid-template-columns:1fr}
-  .modal{width:100%;max-height:92dvh;padding:16px;border-radius:16px}
+  .modal{width:100%;max-height:92dvh;padding:16px;border-radius:14px}
   button{min-height:40px}
   .cal-add-btn,.apt-done-btn,.cart-qty-btn,.wait-del-mini{min-height:26px}
   .calfilters input,.calfilters select{width:100% !important;min-width:0 !important}
@@ -234,53 +491,54 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
   .calnav-title{width:100%;text-align:center;order:-1}
 
   .mobile-bottom-nav{
-    display:grid;grid-template-columns:repeat(5,1fr);gap:2px;
+    display:grid;grid-template-columns:repeat(5,1fr);gap:4px;
     position:fixed;left:0;right:0;bottom:0;z-index:35;
-    background:rgba(255,255,255,.96);backdrop-filter:blur(14px);
+    background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     border-top:1px solid var(--line);
-    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
-    box-shadow:0 -4px 20px rgba(35,31,29,.06);
+    padding:4px 6px calc(4px + env(safe-area-inset-bottom));
+    box-shadow:0 -4px 16px rgba(22,22,21,.06);
   }
   .mbn-btn{
-    flex-direction:column;gap:3px;padding:6px 4px !important;min-height:48px !important;
-    background:transparent !important;color:var(--muted) !important;border-radius:10px !important;
+    flex-direction:column;gap:2px;padding:6px 4px !important;min-height:48px !important;
+    background:transparent !important;color:var(--muted) !important;border-radius:8px !important;
     font-size:10.5px !important;font-weight:600 !important;
   }
-  .mbn-btn.active{color:var(--gold) !important;background:var(--gold-soft) !important}
+  .mbn-btn.active{color:var(--gold-ink) !important;background:var(--gold-soft) !important}
   .mobile-drawer-overlay{
-    position:fixed;inset:0;z-index:50;background:rgba(29,25,23,.48);
-    backdrop-filter:blur(2px);display:flex;align-items:flex-end;
+    position:fixed;inset:0;z-index:1050;background:rgba(22,22,21,.52);
+    -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:flex-end;
   }
   .mobile-drawer{
-    width:100%;background:#fff;border-radius:20px 20px 0 0;
-    padding:16px 16px calc(20px + env(safe-area-inset-bottom));
-    max-height:82dvh;overflow-y:auto;border-top:1px solid var(--line);
+    width:100%;margin:8px;background:#FFFFFF;border-radius:18px;
+    padding:16px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height:82dvh;overflow-y:auto;border:1px solid var(--line);
+    box-shadow:0 20px 56px rgba(22,22,21,.25);
   }
   .mobile-drawer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
   .mobile-drawer-item{
-    justify-content:flex-start !important;padding:11px 12px !important;
-    background:var(--bg) !important;color:var(--ink) !important;border:1px solid var(--line) !important;
-    border-radius:12px !important;font-size:13px !important;text-align:left;
+    justify-content:flex-start !important;padding:10px 12px !important;
+    background:var(--surface-3) !important;color:var(--ink) !important;border:1px solid var(--line) !important;
+    border-radius:10px !important;font-size:13px !important;text-align:left;
   }
-  .mobile-drawer-item.active{background:var(--gold-soft) !important;border-color:var(--gold) !important;color:#7C5838 !important}
+  .mobile-drawer-item.active{background:var(--gold-soft) !important;border-color:var(--gold) !important;color:var(--gold-ink) !important}
 }
 
-/* ===== Dashboard Tổng quan ===== */
-.dash-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:16px}
-.dash-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+/* Dashboard Tong quan */
+.dash-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dash-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
 @media(max-width:1100px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.dash-kpis{grid-template-columns:1fr}}
-.kpi-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;transition:border-color .15s var(--ease)}
-.kpi-card:hover{border-color:#D3C5B6}
+.kpi-card{padding:16px 20px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;transition:border-color .15s var(--ease)}
+.kpi-card:hover{border-color:var(--line-strong)}
 .kpi-card::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--gold)}
 .kpi-card.green::before{background:var(--green)}
 .kpi-card.red::before{background:var(--red)}
-.kpi-card.blue::before{background:#8A7666}
-.kpi-card.purple::before{background:#A5896D}
+.kpi-card.blue::before{background:#5C5C58}
+.kpi-card.purple::before{background:#8A8A84}
 .kpi-title{font-size:12.5px;color:var(--ink-2);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .kpi-val{font-size:22px;font-weight:700;color:var(--ink);letter-spacing:-0.01em}
 .kpi-sub{font-size:12px;color:var(--muted)}
-.dash-charts{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-bottom:16px}
+.dash-charts{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:14px}
 @media(max-width:1050px){.dash-charts{grid-template-columns:1fr}}
 .chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin-bottom:8px}
 .chart-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
@@ -288,80 +546,104 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
 .hbar-top{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
 .hbar-track{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .hbar-fill{height:100%;border-radius:99px}
-.dash-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.dash-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.dash-three .box{font-size:12.5px;line-height:1.4}
+.dash-three .box h2{font-size:15px;margin-bottom:12px}
+.dash-three .box h3{font-size:12.5px;margin-bottom:8px}
+.dash-three .line{flex-wrap:nowrap;align-items:center;gap:8px;margin:6px 0;font-size:12.5px !important}
+.dash-three .line>*:first-child{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-three .line>*:first-child b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-three .line>*:last-child{flex-shrink:0;white-space:nowrap}
 @media(max-width:1150px){.dash-three{grid-template-columns:1fr}}
 
-/* ===== Dropdown chọn khách hàng ===== */
+/* Dropdown chon khach hang */
 .cust-dd-wrap{position:relative;flex:1}
-.cust-dd-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #D7C9BC;border-radius:12px;box-shadow:0 12px 30px rgba(35,31,29,.12);max-height:240px;overflow-y:auto;z-index:30}
-.cust-dd-item{padding:9px 12px;cursor:pointer;border-bottom:1px solid #F4EDE6;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cust-dd-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#FFFFFF;border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 12px 28px rgba(22,22,21,.12);max-height:240px;overflow-y:auto;z-index:1100}
+.cust-dd-item{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cust-dd-item:last-child{border-bottom:0}
-.cust-dd-item:hover{background:#FAF4EC}
+.cust-dd-item:hover{background:var(--surface-3)}
 
-/* ===== POS chọn mặt hàng nhanh ===== */
+/* POS chon mat hang nhanh */
 .sale-groups{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.sale-grp-btn{padding:6px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
-.sale-grp-btn.active{background:var(--gold);color:#fff;border-color:var(--gold)}
-.sale-picker{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:6px}
-.sale-pick-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #F2EBE4;cursor:pointer;transition:background-color .1s}
+.sale-grp-btn{padding:6px 12px;border-radius:99px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.sale-grp-btn.active{background:var(--gold);color:#FFFFFF;border-color:var(--gold)}
+.sale-picker{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#FFFFFF;margin-top:6px}
+.sale-pick-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--surface-2);cursor:pointer;transition:background-color .1s}
 .sale-pick-row:last-child{border-bottom:0}
-.sale-pick-row:hover{background:#FAF6F0}
-.sale-pick-row.selected{background:#FBF2E6;border-left:3px solid var(--gold)}
-.sale-pick-plus{padding:5px 11px !important;font-size:12px;border-radius:8px;white-space:nowrap;flex-shrink:0}
+.sale-pick-row:hover{background:var(--surface-3)}
+.sale-pick-row.selected{background:var(--gold-soft);border-left:3px solid var(--gold)}
+.sale-pick-plus{padding:5px 11px !important;font-size:12px;border-radius:6px;white-space:nowrap;flex-shrink:0}
 .cart-qty-btn{padding:2px 8px !important;font-size:12px;border-radius:6px;background:var(--surface-2);color:var(--ink-2);font-weight:700}
-.cart-qty-btn:hover{background:var(--gold);color:#fff}
+.cart-qty-btn:hover{background:var(--gold);color:#FFFFFF}
 
-/* ===== Trạng thái thanh toán ===== */
-.st-paid{color:var(--green);font-weight:600}.st-partial{color:#A86D14;font-weight:600}.st-debt{color:var(--red);font-weight:600}
-.money-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed #E7DDD3;font-size:13px}
+/* Trang thai thanh toan */
+.st-paid{color:var(--green);font-weight:600}.st-partial{color:var(--gold-ink);font-weight:600}.st-debt{color:var(--red);font-weight:600}
+.money-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}
 .money-row.total{border-bottom:1.5px solid var(--ink);font-size:15px;font-weight:700}
 
-/* ===== Lịch hẹn ===== */
-.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
-@media(max-width:1180px){.cal-layout{grid-template-columns:1fr}}
+/* Lich hen */
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:var(--gap);align-items:stretch;min-height:0;transition:grid-template-columns .2s var(--ease)}
+.cal-layout.wait-collapsed{grid-template-columns:minmax(0,1fr) 52px}
+.wait-panel.collapsed{padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden}
+.wait-panel.collapsed .wait-panel-title,.wait-panel.collapsed .wait-panel-add,.wait-panel.collapsed .wait-panel-body{display:none !important}
+.wait-panel-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:10px;width:100%}
+.wait-panel.collapsed .wait-panel-head{display:flex;justify-content:center;margin-bottom:0}
+.wait-toggle-btn{width:28px;height:28px;min-height:28px !important;padding:0 !important;border-radius:6px !important;background:var(--surface-2) !important;color:var(--ink-2) !important;font-size:18px !important;line-height:1;border:1px solid var(--line) !important}
+.wait-toggle-btn:hover{background:#DCDCD9 !important;color:var(--ink) !important}
+.wait-collapsed-badge{display:none;writing-mode:vertical-rl;text-orientation:mixed;font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:.3px;cursor:pointer;padding:6px 0}
+.wait-panel.collapsed .wait-collapsed-badge{display:block}
+.cal-layout>.box{min-width:0;min-height:0;display:flex;flex-direction:column;max-height:calc(100dvh - 100px);background:transparent;border:0;padding:0;box-shadow:none;border-radius:0}
+.cal-layout>.box .calnav,.cal-layout>.box .calfilters,.cal-layout>.box .calendar-tools-panel{flex-shrink:0}
+.cal-layout>.box .calnav{position:sticky;top:0;z-index:15;margin-top:0}
+.cal-layout>.box .calmonth-wrap,.cal-layout>.box .calweek-wrap,.cal-layout>.box .calday-list{flex:1 1 auto;min-height:0;overflow:auto}
+@media(max-width:768px){
+  .cal-layout>.box{max-height:none;overflow:visible}
+  .cal-layout>.box .calnav{position:sticky;top:0;z-index:15;box-shadow:0 4px 10px rgba(22,22,21,.06)}
+  .cal-layout>.box .calmonth-wrap,.cal-layout>.box .calweek-wrap,.cal-layout>.box .calday-list{overflow-x:auto;overflow-y:visible}
+}
 .calhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .calviewtabs{display:flex;gap:6px;flex-wrap:wrap}
-.calviewtabs button{padding:8px 14px;border-radius:9px;border:1px solid var(--line);cursor:pointer;background:var(--surface-2);color:var(--ink-2);font-weight:600}
-.calviewtabs button.active{background:var(--gold);color:#fff;border-color:var(--gold)}
-.calnav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 12px;padding:10px 12px;background:#FAF6F0;border:1px solid var(--line);border-radius:12px}
+.calviewtabs button{padding:7px 14px;border-radius:var(--radius-control);border:1px solid var(--line);cursor:pointer;background:var(--surface-2);color:var(--ink-2);font-weight:600}
+.calviewtabs button.active{background:var(--gold);color:#FFFFFF;border-color:var(--gold)}
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px}
 .calnav-title{font-weight:600;font-size:15px;color:var(--ink)}
 .calfilters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .calfilters input,.calfilters select{width:auto;min-width:150px;padding:8px 10px}
 .cal-add-btn{padding:2px 7px !important;font-size:12px;line-height:1.2;border-radius:6px;background:var(--surface-2);color:var(--ink-2);font-weight:700}
-.cal-add-btn:hover{background:var(--gold);color:#fff}
+.cal-add-btn:hover{background:var(--gold);color:#FFFFFF}
 
-/* Tháng */
-.calmonth-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px}
+/* Thang */
+.calmonth-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:#FFFFFF;padding:8px}
 .calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 @media(max-width:1050px){.calmonth{grid-template-columns:repeat(7,minmax(135px,1fr));min-width:980px}}
-.calmhead{text-align:center;font-weight:600;font-size:12px;color:var(--ink-2);padding:6px 0;background:var(--surface-2);border-radius:8px}
-.calmday{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;min-height:124px;font-size:12px;display:flex;flex-direction:column;gap:4px;transition:outline .12s}
-.calmday.off{background:#F7F3EE;color:#B2A498}
-.calmday.today{outline:1.5px solid var(--gold);background:#FFFDF9}
-.calmday.drop-over{outline:1.5px dashed var(--gold);background:#FCF5EB}
+.calmhead{text-align:center;font-weight:600;font-size:12px;color:var(--ink-2);padding:6px 0;background:var(--surface-2);border-radius:6px}
+.calmday{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:6px;min-height:120px;font-size:12px;display:flex;flex-direction:column;gap:4px;transition:outline .12s}
+.calmday.off{background:var(--surface-3);color:var(--muted)}
+.calmday.today{outline:1.5px solid var(--gold);background:#FFFDFA}
+.calmday.drop-over{outline:1.5px dashed var(--gold);background:var(--gold-soft)}
 .calmday-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
 .calmday .dnum{font-weight:600;font-size:13px}
 
-/* Tuần */
-.calweek-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
-.calweek-grid{display:grid;grid-template-columns:68px repeat(7,minmax(145px,1fr));min-width:1080px}
-.calweek-head{background:var(--surface-2);padding:8px 6px;text-align:center;font-weight:600;font-size:12px;color:var(--ink-2);border-bottom:1px solid var(--line);border-right:1px solid #F0E8E0}
-.calweek-head.today{background:#EFE2D2;color:#734D2A}
-.calweek-time{background:#FCF9F5;padding:8px 6px;text-align:center;font-weight:600;font-size:12px;color:#7D6857;border-bottom:1px solid #F0E8E0;border-right:1px solid var(--line)}
-.calweek-cell{padding:5px;min-height:84px;border-bottom:1px solid #F0E8E0;border-right:1px solid #F0E8E0;position:relative;display:flex;flex-direction:column;gap:4px}
-.calweek-cell.today-col{background:#FFFDF9}
-.calweek-cell.drop-over{outline:1.5px dashed var(--gold);background:#FCF5EB}
+/* Tuan */
+.calweek-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#FFFFFF}
+.calweek-grid{display:grid;grid-template-columns:64px repeat(7,minmax(132px,1fr));min-width:980px}
+.calweek-head{background:var(--surface-2);padding:8px 6px;text-align:center;font-weight:600;font-size:12px;color:var(--ink-2);border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.calweek-head.today{background:var(--gold-soft);color:var(--gold-ink)}
+.calweek-time{background:var(--surface-3);padding:8px 6px;text-align:center;font-weight:600;font-size:12px;color:var(--ink-2);border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.calweek-cell{padding:4px;min-height:80px;border-bottom:1px solid #EDEDEB;border-right:1px solid #EDEDEB;position:relative;display:flex;flex-direction:column;gap:4px}
+.calweek-cell.today-col{background:#FFFDFA}
+.calweek-cell.drop-over{outline:1.5px dashed var(--gold);background:var(--gold-soft)}
 .calweek-cell-top{display:flex;justify-content:flex-end}
 
-/* Ngày */
-.calday-list{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-.calday-slot{display:grid;grid-template-columns:86px 1fr;border-bottom:1px solid #F0E8E0;min-height:76px}
+/* Ngay */
+.calday-list{border:1px solid var(--line);border-radius:10px;background:#FFFFFF;overflow:hidden}
+.calday-slot{display:grid;grid-template-columns:84px 1fr;border-bottom:1px solid #EDEDEB;min-height:72px}
 .calday-slot:last-child{border-bottom:0}
-.calday-slot.drop-over{background:#FCF5EB;outline:1.5px dashed var(--gold)}
-.calday-slot-time{background:#FCF9F5;padding:10px;font-weight:600;font-size:13px;color:var(--ink-2);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+.calday-slot.drop-over{background:var(--gold-soft);outline:1.5px dashed var(--gold)}
+.calday-slot-time{background:var(--surface-3);padding:10px;font-weight:600;font-size:13px;color:var(--ink-2);border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;align-items:center}
 .calday-slot-body{padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 
-/* Thẻ lịch hẹn */
+/* The lich hen (giu mau theo khach hang & hoan thanh) */
 .apt-card{padding:6px 8px;border-radius:8px;border-left:3.5px solid #8C6D46;font-size:11.5px;line-height:1.4;cursor:grab;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.04);user-select:none;min-width:0}
 .apt-card:active{cursor:grabbing}
 .apt-card.done{background:#E5F3EC !important;border-left-color:#1F6F58 !important;color:#175241 !important}
@@ -371,34 +653,38 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
 .apt-card-svc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
 .apt-card-meta{font-size:11px;opacity:.86;display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
 .apt-done-btn{padding:1px 5px !important;font-size:10px !important;border-radius:5px !important;background:rgba(255,255,255,.85) !important;color:#1F6F58 !important;border:1px solid #B9DFC8 !important}
-.apt-done-btn:hover{background:#1F6F58 !important;color:#fff !important}
+.apt-done-btn:hover{background:#1F6F58 !important;color:#FFFFFF !important}
 
-/* Khung khách chưa sắp lịch */
-.wait-panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;position:sticky;top:16px}
-.wait-item{border:1px solid var(--line);border-left:3.5px solid var(--gold);border-radius:10px;padding:10px;margin-bottom:8px;background:#FFFDF9;cursor:grab;position:relative;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
-.wait-item:hover{border-color:#D3C5B6;box-shadow:0 4px 12px rgba(35,31,29,.06)}
+/* Khung khach chua sap lich */
+.wait-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-card);padding:16px;position:sticky;top:0;max-height:calc(100dvh - 116px);overflow-y:auto}
+.wait-panel>div:last-child{max-height:none !important;overflow:visible !important}
+.wait-item{border:1px solid var(--line);border-left:3.5px solid var(--gold);border-radius:8px;padding:10px;margin-bottom:8px;background:#FFFFFF;cursor:grab;position:relative;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.wait-item:hover{border-color:var(--line-strong);box-shadow:0 4px 12px rgba(22,22,21,.06)}
 .wait-item-title{font-weight:600;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 .wait-item-sub{font-size:12px;color:var(--ink-2);margin-top:3px}
 .wait-item-meta{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
-.wait-del-mini{position:absolute;right:8px;bottom:8px;width:16px;height:16px;padding:0 !important;font-size:9px !important;line-height:1 !important;display:inline-flex;align-items:center;justify-content:center;border-radius:4px !important}
-/* ===== Phiếu in POS 80mm (Tối ưu sắc nét cho máy in nhiệt 203dpi) ===== */
-#printArea{display:none}
-.wait-hover-popover{position:fixed;z-index:9999;width:410px;max-width:calc(100vw - 24px);background:#fff;border:1.5px solid #d5e8dc;border-radius:12px;box-shadow:0 12px 32px rgba(45,32,22,.18);padding:10px;pointer-events:none}
-.prepaid-bank-card{position:relative;overflow:hidden;border-radius:14px;padding:14px 16px;color:#fff;box-shadow:0 8px 20px rgba(22,78,63,.22);background:linear-gradient(135deg,#164e3f 0%,#238267 58%,#2f9e7f 100%);margin-top:4px;user-select:none}
-.prepaid-bank-card.empty{background:linear-gradient(135deg,#4f4842 0%,#6e655d 100%);box-shadow:0 6px 16px rgba(45,32,22,.16)}
+.wait-del-mini{position:absolute;right:8px;bottom:8px;width:18px;height:18px;padding:0 !important;font-size:10px !important;line-height:1 !important;display:inline-flex;align-items:center;justify-content:center;border-radius:4px !important}
+
+/* Popover & The tra truoc */
+.wait-hover-popover{position:fixed;z-index:1250;width:410px;max-width:calc(100vw - 24px);background:#FFFFFF;border:1.5px solid #D5E8DC;border-radius:12px;box-shadow:0 12px 32px rgba(22,22,21,.18);padding:10px;pointer-events:none}
+.prepaid-bank-card{position:relative;overflow:hidden;border-radius:12px;padding:14px 16px;color:#FFFFFF;box-shadow:0 8px 20px rgba(22,22,21,.18);background:linear-gradient(135deg,#181817 0%,#2E2A26 58%,#8E653E 100%);margin-top:4px;user-select:none}
+.prepaid-bank-card.empty{background:linear-gradient(135deg,#4A4A47 0%,#6B6B66 100%);box-shadow:0 6px 16px rgba(22,22,21,.14)}
 .prepaid-bank-card::after{content:"";position:absolute;right:-28px;top:-28px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
 .pbc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
-.pbc-brand{font-weight:800;font-size:12.5px;letter-spacing:.6px;line-height:1.2}
+.pbc-brand{font-weight:700;font-size:12.5px;letter-spacing:.6px;line-height:1.2}
 .pbc-sub{font-size:9.5px;letter-spacing:1.2px;opacity:.8;margin-top:2px}
 .pbc-chip-wrap{display:flex;align-items:center;gap:6px}
-.pbc-chip{width:28px;height:20px;border-radius:4px;background:linear-gradient(135deg,#f6d365 0%,#d4a24c 100%);border:1px solid rgba(255,255,255,.45);position:relative;flex-shrink:0}
-.pbc-chip::after{content:"";position:absolute;inset:4px 6px;border:1px solid rgba(110,75,20,.35);border-radius:2px}
+.pbc-chip{width:28px;height:20px;border-radius:4px;background:linear-gradient(135deg,#E2C28E 0%,#A87B4F 100%);border:1px solid rgba(255,255,255,.45);position:relative;flex-shrink:0}
+.pbc-chip::after{content:"";position:absolute;inset:4px 6px;border:1px solid rgba(22,22,21,.28);border-radius:2px}
 .pbc-status{font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.18);letter-spacing:.4px;white-space:nowrap}
 .pbc-bal-lbl{font-size:10px;letter-spacing:.9px;opacity:.82;text-transform:uppercase}
-.pbc-bal-val{font-size:21px;font-weight:800;letter-spacing:.3px;margin:2px 0 12px}
+.pbc-bal-val{font-size:21px;font-weight:700;letter-spacing:.3px;margin:2px 0 12px}
 .pbc-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;font-size:11px;border-top:1px solid rgba(255,255,255,.16);padding-top:8px}
 .pbc-holder{font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbc-code{font-size:10px;opacity:.85;margin-top:1px}
+
+/* Phieu in POS 80mm */
+#printArea{display:none}
 .receipt{width:80mm;margin:0 auto;font-family:Arial,Tahoma,"Segoe UI",sans-serif;font-size:13px;font-weight:600;color:#000 !important;line-height:1.45;-webkit-font-smoothing:none;text-rendering:geometricPrecision}
 .receipt *{color:#000 !important}
 .receipt h1{font-size:18px;font-weight:800;text-align:center;margin:0 0 3px;letter-spacing:.3px}
@@ -419,42 +705,25 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:8px}
 .receipt .rfoot div{width:46%}
 @page{size:80mm auto;margin:2mm}
 @media print{
-  body{background:#fff !important;margin:0 !important}
-  #app,#modalRoot,#waitHoverPopover{display:none !important}
+  body,html{overflow:visible !important;background:#FFFFFF !important;margin:0 !important}
+  .shell{position:static !important;display:block !important;height:auto !important;overflow:visible !important;padding:0 !important;background:#FFFFFF !important}
+  .sidebar,.top,.mobile-bottom-nav,.mobile-drawer-overlay,#app,#modalRoot,#waitHoverPopover{display:none !important}
+  .main,#content{position:static !important;display:block !important;height:auto !important;overflow:visible !important;padding:0 !important;border:0 !important}
   #printArea{display:block !important;width:100%}
   .receipt{width:100%;max-width:76mm;margin:0 auto}
 }
 
-/* ===== Glass: form đăng nhập ===== */
-.login{position:relative}
-.login::before,.login::after{content:'';position:absolute;pointer-events:none;z-index:0}
-.login::before{width:560px;height:560px;left:calc(50% - 600px);top:calc(50% - 360px);background:radial-gradient(closest-side,rgba(200,159,116,.5),rgba(200,159,116,0))}
-.login::after{width:520px;height:520px;left:calc(50% + 120px);top:calc(50% + 40px);background:radial-gradient(closest-side,rgba(122,86,54,.36),rgba(122,86,54,0))}
-.login-stage{z-index:1}
-/* Kính cần có màu phía sau để mờ: tấm nền phía sau chuyển sang champagne → đồng */
-.login-backplate{background:linear-gradient(135deg,#DDC49B 0%,#A9794A 55%,#5A4030 100%);border-color:rgba(255,255,255,.35)}
-.loginbox{
-  background:rgba(255,255,255,.62);
-  -webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
-  border:1px solid rgba(255,255,255,.65);
-  box-shadow:0 24px 60px rgba(35,31,29,.2),inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px rgba(255,255,255,.2);
-}
-.loginbox .brand{color:#5f4129}
-.loginbox h2,.loginbox label{color:#2d2824}
-.loginbox .sub{color:#4a423b}
-.loginbox input:not([type=checkbox]){background:rgba(255,255,255,.88);border-color:rgba(35,31,29,.16)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .loginbox{background:rgba(255,252,247,.97)}
-}
-
-/* ===== Stagger reveal: các khối xuất hiện lần lượt ===== */
-@keyframes reveal-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* Stagger reveal gon va nhanh cho thao tac POS */
+@keyframes reveal-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .reveal-item{
-  --stagger:180ms; /* khoảng cách giữa 2 khối */
-  animation:reveal-up .5s var(--ease) both;
+  --stagger:50ms;
+  animation:reveal-up .28s var(--ease) both;
   animation-delay:calc(var(--i,0) * var(--stagger));
 }
-@media (prefers-reduced-motion:reduce){.reveal-item{animation:none}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .reveal-item{animation:none}
+}
 </style>
 </head>
 <body>
@@ -826,7 +1095,7 @@ const saleStatusLabel=s=>({paid:'Đã thanh toán',partial:'Trả trước · c�
 const saleStatusClass=s=>({paid:'st-paid',partial:'st-partial',debt:'st-debt'}[saleStatus(s)]);
 const customerDebt=name=>db.sales.filter(s=>s.customer&&s.customer.toLowerCase().trim()===String(name||'').toLowerCase().trim()).reduce((sum,s)=>sum+Number(s.debt||0),0);
 
-let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', prodPriceFilter='all', prodSearchQ='', saleHistoryFilter='', expandedGroups=new Set(['Serum']), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerAddressValue='', gbCustomerSelectedId=null, gbStatusFilter='all';
+let user=null, view='dashboard', cart=[], saleType='product', prepaidTopupDraft=null, sidebarCollapsed=false, customerFilterKeyword='', customerDebtFilter='all', customerToolsCollapsed=false, calendarToolsCollapsed=false, catalogToolsCollapsed=false, dashboardToolsCollapsed=false, prodPriceFilter='all', prodSearchQ='', saleHistoryFilter='', expandedGroups=new Set(), saleCustomerValue='', saleCustomerPhoneValue='', saleCustomerSelectedId=null, saleSearchQ='', saleGroupFilter='all', saleSelectedId=null, saleShowCustom=false, debtCollectSaleId=null, gbCart=[], gbSearchQ='', gbGroupFilter='all', gbSurcharge='', gbCustomerValue='', gbCustomerPhoneValue='', gbCustomerAddressValue='', gbCustomerSelectedId=null, gbStatusFilter='all';
 
 const effectivePrice = p => {
   const pr = Number(p.price);
@@ -1024,6 +1293,7 @@ async function login(){
   if($('#rememberLoginChk')?.checked) localStorage.setItem(SESSION,String(u.id));
   else localStorage.removeItem(SESSION);
   view=allowed('dashboard')?'dashboard':Object.keys(menuItems).find(allowed);
+  window._revealShell=true;
   revealNext=true;
   render();
 }
@@ -1079,7 +1349,7 @@ function render(){
   const cleanSbText = esc(sbStatusText.replace(/^☁️\s*|^○\s*/,''));
 
   $('#app').innerHTML=`
-    <div class="shell">
+    <div class="shell ${view==='customers'?'customers-view':''} ${view==='calendar'?'calendar-view':''} ${view==='products_services'?'catalog-view':''} ${view==='finance'?'finance-view':''} ${view==='dashboard'?'dashboard-view':''}">
       <aside class="sidebar ${sidebarCollapsed ? 'collapsed' : ''}">
         <div class="sidebar-top">
           <div class="brand-container">
@@ -1118,10 +1388,11 @@ function render(){
             <h1>${esc(currentMenu.label)}</h1>
             <div class="muted small">Ly MD Beauty · Quản lý vận hành</div>
           </div>
-          <div class="mobile-top-actions">
-            ${sbClient ? `<button class="secondary" style="padding:7px 10px;min-height:34px;font-size:12px;" onclick="sbPullAll(true)" title="Đồng bộ">${svgIcon('sync', 15)}</button>` : ''}
-            <span class="tag" style="padding:5px 10px;">${esc(user.name)}</span>
-          </div>
+          ${view==='customers'?'<div id="customerHeaderTools"></div>':''}
+          ${view==='calendar'?'<div id="calendarHeaderTools"></div>':''}
+          ${view==='products_services'?'<div id="catalogHeaderTools"></div>':''}
+          ${view==='dashboard'?'<div id="dashboardHeaderTools"></div>':''}
+
         </div>
         <section id="content" ontouchstart="calPinchStart(event)" ontouchmove="calPinchMove(event)" ontouchend="calPinchEnd()" style="zoom:${window.innerWidth<=768?calZoom:1};"></section>
       </main>
@@ -1186,18 +1457,63 @@ function render(){
 /* Stagger reveal: chỉ chạy khi đổi tab / vừa đăng nhập / mở app, không chạy khi đổi kỳ báo cáo hay đồng bộ */
 let revealNext=true;
 const REVEAL_VIEWS=['dashboard','customers','sales','calendar','users','manuals','ai_consultant','payroll','finance','products_services','gift_box']; // thêm tab khác vào đây nếu muốn, ví dụ 'customers','sales'
-const REVEAL_MAX=10; // khối từ thứ 11 trở đi hiện cùng lúc với khối thứ 10 để tổng thời gian không quá dài
-function staggerReveal(){
-  const c=document.getElementById('content');if(!c)return;
-  const items=[];
-  [...c.children].forEach(el=>{
-    if(el.matches('.dash-kpis,.dash-charts,.dash-three'))items.push(...el.children);else items.push(el);
+const REVEAL_MAX=8; // khối từ thứ 11 trở đi hiện cùng lúc với khối thứ 10 để tổng thời gian không quá dài
+function applyStaggerList(items, maxIdx = 16){
+  const list = [...items].filter(Boolean);
+  if(!list.length) return;
+  list.forEach((el, i) => {
+    el.style.setProperty('--i', Math.min(i, maxIdx));
+    el.classList.add('reveal-item');
   });
-  items.forEach((el,i)=>{el.style.setProperty('--i',Math.min(i,REVEAL_MAX));el.classList.add('reveal-item')});
-  setTimeout(()=>items.forEach(el=>{el.classList.remove('reveal-item');el.style.removeProperty('--i')}),1800);
+  const totalMs = (Math.min(list.length - 1, maxIdx) * 50) + 360;
+  setTimeout(() => list.forEach(el => {
+    el.classList.remove('reveal-item');
+    el.style.removeProperty('--i');
+  }), totalMs);
+}
+function sortVisualOrder(els){
+  return [...els].map(el => ({ el, r: el.getBoundingClientRect() }))
+    .sort((a, b) => (Math.round(a.r.top / 20) - Math.round(b.r.top / 20)) || (a.r.left - b.r.left))
+    .map(x => x.el);
+}
+function staggerReveal(){
+  const c = document.getElementById('content');
+  if(!c) return;
+  const items = [];
+  const shell = document.querySelector('.shell');
+  if(window._revealShell && shell){
+    window._revealShell = false;
+    const sb = shell.querySelector('.sidebar');
+    const tp = shell.querySelector('.top');
+    if(sb) items.push(sb);
+    if(tp) items.push(tp);
+  }
+  const contentItems = [];
+  [...c.children].forEach(el => {
+    if(el.matches('.dash-kpis,.dash-charts,.dash-three,.two,.cal-layout')){
+      contentItems.push(...el.children);
+    } else if(el.matches('.catalog-bottom-dock')){
+      // keep bottom dock steady
+    } else if(el.matches('.tablewrap') || el.querySelector('.tablewrap')){
+      const tw = el.matches('.tablewrap') ? el : el.querySelector('.tablewrap');
+      const th = tw?.querySelector('thead');
+      const trs = tw ? [...tw.querySelectorAll('tbody tr')] : [];
+      if(th) contentItems.push(th);
+      if(trs.length) contentItems.push(...trs);
+      else contentItems.push(el);
+    } else {
+      contentItems.push(el);
+    }
+  });
+  // Sort content items strictly top-to-bottom, then left-to-right
+  const ordered = sortVisualOrder(contentItems);
+  items.push(...ordered);
+
+  // For long lists/tables, cap max delay index at 16 while still applying reveal-item to ALL trailing rows so lower rows never pop in before upper rows
+  applyStaggerList(items, 16);
 }
 function go(k){if(!allowed(k))return;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;revealNext=true;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
-function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
+function table(head,rows,cls=''){return `<div class="tablewrap"><table${cls?` class="${cls}"`:''}><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
 
 let dashYear = new Date().getFullYear();
 let dashMonth = new Date().getMonth() + 1; // 1..12 hoặc 'all' (Cả năm)
@@ -1280,7 +1596,7 @@ function dashBarChartSVG(buckets){
 
     barsSvg += `<g>
       <title>${tip}</title>
-      <rect x="${xRev}" y="${padT + ch - hRev}" width="${barW}" height="${Math.max(hRev, b.rev>0?2:0)}" rx="3" fill="#ae825f"/>
+      <rect x="${xRev}" y="${padT + ch - hRev}" width="${barW}" height="${Math.max(hRev, b.rev>0?2:0)}" rx="3" fill="#A87B4F"/>
       <rect x="${xExp}" y="${padT + ch - hExp}" width="${barW}" height="${Math.max(hExp, b.exp>0?2:0)}" rx="3" fill="#c24c50" opacity="0.85"/>
       <circle cx="${cx}" cy="${padT + ch - (b.cash / niceMax) * ch}" r="${buckets.length>15?2.5:3.5}" fill="#238267"/>
       ${b.showLabel ? `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#6b4a30">${b.label}</text>` : ''}
@@ -1334,6 +1650,32 @@ function dashDonutSVG(slices){
   </div>`;
 }
 
+function toggleDashboardTools(){
+  const panel=$('#dashboardToolsPanel');
+  const button=panel?.querySelector('.customer-tools-toggle');
+  if(!panel || !button) return;
+  dashboardToolsCollapsed=!dashboardToolsCollapsed;
+  panel.classList.toggle('collapsed',dashboardToolsCollapsed);
+  button.textContent=dashboardToolsCollapsed?'›':'‹';
+  button.setAttribute('aria-label',`${dashboardToolsCollapsed?'Mở':'Thu gọn'} bộ chọn kỳ báo cáo`);
+  button.title=`${dashboardToolsCollapsed?'Mở':'Thu gọn'} bộ chọn kỳ báo cáo`;
+}
+function dashboardToolsMarkup(years){
+  return `<div id="dashboardToolsPanel" class="dashboard-tools-panel">
+    <div class="dashboard-tools-row">
+      <button type="button" class="secondary" onclick="dashShift(-1)">← Kỳ trước</button>
+      <select style="width:auto;min-width:110px;padding:7px 10px;" onchange="dashYear=Number(this.value);dashboard()">
+        ${years.map(y=>`<option value="${y}" ${Number(dashYear)===y?'selected':''}>Năm ${y}</option>`).join('')}
+      </select>
+      <select style="width:auto;min-width:130px;padding:7px 10px;" onchange="dashMonth=this.value==='all'?'all':Number(this.value);dashboard()">
+        <option value="all" ${dashMonth==='all'?'selected':''}>Cả năm (T1–T12)</option>
+        ${Array.from({length:12},(_,i)=>i+1).map(m=>`<option value="${m}" ${Number(dashMonth)===m?'selected':''}>Tháng ${m}</option>`).join('')}
+      </select>
+      <button type="button" class="secondary" onclick="dashShift(1)">Kỳ sau →</button>
+      <button type="button" class="secondary" onclick="dashYear=new Date().getFullYear();dashMonth=new Date().getMonth()+1;dashboard()">Tháng này</button>
+    </div>
+  </div>`;
+}
 function dashboard(){
   const years = dashAvailableYears();
   if(!years.includes(Number(dashYear))) dashYear = years[0];
@@ -1473,6 +1815,7 @@ function dashboard(){
   const waitPkgs = unscheduledPackages();
 
   const periodLabel = dashMonth === 'all' ? `Cả năm ${dashYear}` : `Tháng ${dashMonth}/${dashYear}`;
+  const dashboardTools=dashboardToolsMarkup(years);
 
   const isStaffDash = user && user.role === 'staff';
   if (isStaffDash) {
@@ -1482,28 +1825,17 @@ function dashboard(){
           <b style="font-size:16px;color:var(--ink);">Tổng quan công việc: ${periodLabel}</b>
           <div class="muted small">Theo dõi lịch hẹn, tồn kho và gói liệu trình đang chờ sắp lịch</div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(-1)">← Kỳ trước</button>
-          <select style="width:auto;min-width:110px;padding:7px 10px;" onchange="dashYear=Number(this.value);dashboard()">
-            ${years.map(y=>`<option value="${y}" ${Number(dashYear)===y?'selected':''}>Năm ${y}</option>`).join('')}
-          </select>
-          <select style="width:auto;min-width:130px;padding:7px 10px;" onchange="dashMonth=this.value==='all'?'all':Number(this.value);dashboard()">
-            <option value="all" ${dashMonth==='all'?'selected':''}>Cả năm (T1–T12)</option>
-            ${Array.from({length:12},(_,i)=>i+1).map(m=>`<option value="${m}" ${Number(dashMonth)===m?'selected':''}>Tháng ${m}</option>`).join('')}
-          </select>
-          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(1)">Kỳ sau →</button>
-          <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashYear=new Date().getFullYear();dashMonth=new Date().getMonth()+1;dashboard()">Tháng này</button>
-        </div>
+        ${window.innerWidth<=1050?dashboardTools:""}
       </div>
 
       <div class="dash-kpis">
         <div class="kpi-card blue" style="cursor:pointer;" onclick="go('calendar')" title="Bấm để mở Lịch hẹn">
-          <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>📅 ${aptRate}% hoàn thành</span></div>
+          <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${aptRate}% hoàn thành</span></div>
           <div class="kpi-val">${aptDone} / ${aptTotal} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
           <div class="kpi-sub">Đang chờ sắp lịch: <b>${waitPkgs.length}</b> gói liệu trình</div>
         </div>
         <div class="kpi-card purple" style="cursor:pointer;" onclick="go('products_services')">
-          <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>👥 ${db.customers.length} khách</span></div>
+          <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${db.customers.length} khách</span></div>
           <div class="kpi-val ${lowProducts.length?'bad':'good'}">${lowProducts.length} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
           <div class="kpi-sub">Tổng mặt hàng: ${db.products.length} SP · ${db.services.length} DV · ${db.treatments.length} LT</div>
         </div>
@@ -1514,60 +1846,43 @@ function dashboard(){
         <h3 style="margin-bottom:8px;color:#c24c50;">Sản phẩm tồn thấp (${lowProducts.length})</h3>
         ${lowProducts.slice(0,5).map(x=>`<div class="line" style="margin:5px 0;"><span>${esc(x.name)}</span><b class="bad">Còn ${x.stock} ${esc(x.unit)}</b></div>`).join('')||'<p class="muted small">Kho hàng đang ổn định.</p>'}
         <h3 style="margin:14px 0 8px;color:#8f654c;">Gói liệu trình chờ sắp lịch (${waitPkgs.length})</h3>
-        ${waitPkgs.slice(0,5).map(p=>`<div class="line" style="margin:5px 0;font-size:12.5px;"><span><b>${esc(p.customerName)}</b> — ${esc(p.itemName)}</span><span class="tag" style="font-weight:700;">Còn ${p.remaining}/${p.total}</span></div>`).join('')||'<p class="muted small">Không có gói nào chờ sắp lịch.</p>'}
+        ${waitPkgs.slice(0,5).map(p=>`<div class="line" style="margin:6px 0;"><span title="${esc(p.customerName)} — ${esc(p.itemName)}"><b style="display:inline;">${esc(p.customerName)}</b> — ${esc(p.itemName)}</span><span class="tag" style="font-weight:700;">Còn ${p.remaining}/${p.total}</span></div>`).join('')||'<p class="muted small">Không có gói nào chờ sắp lịch.</p>'}
       </div>
     `;
+    {const host=$('#dashboardHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',dashboardTools);}}
     return;
   }
 
   $('#content').innerHTML = `
-    <div class="dash-bar">
-      <div>
-        <b style="font-size:16px;color:var(--ink);">Báo cáo tổng hợp: ${periodLabel}</b>
-        <div class="muted small">Số liệu liên kết đồng bộ từ Bán hàng, Thu chi, Kho, Lịch hẹn & Khách hàng</div>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(-1)">← Kỳ trước</button>
-        <select style="width:auto;min-width:110px;padding:7px 10px;" onchange="dashYear=Number(this.value);dashboard()">
-          ${years.map(y=>`<option value="${y}" ${Number(dashYear)===y?'selected':''}>Năm ${y}</option>`).join('')}
-        </select>
-        <select style="width:auto;min-width:130px;padding:7px 10px;" onchange="dashMonth=this.value==='all'?'all':Number(this.value);dashboard()">
-          <option value="all" ${dashMonth==='all'?'selected':''}>Cả năm (T1–T12)</option>
-          ${Array.from({length:12},(_,i)=>i+1).map(m=>`<option value="${m}" ${Number(dashMonth)===m?'selected':''}>Tháng ${m}</option>`).join('')}
-        </select>
-        <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashShift(1)">Kỳ sau →</button>
-        <button type="button" class="secondary" style="padding:7px 11px;" onclick="dashYear=new Date().getFullYear();dashMonth=new Date().getMonth()+1;dashboard()">Tháng này</button>
-      </div>
-    </div>
-
+    ${window.innerWidth<=1050?dashboardTools:""}
     <div class="dash-kpis">
       <div class="kpi-card">
-        <div class="kpi-title"><span>Doanh số hóa đơn</span><span>🛍️ ${periodSales.length} đơn</span></div>
+        <div class="kpi-title"><span>Doanh số hóa đơn</span><span>${periodSales.length} đơn</span></div>
         <div class="kpi-val">${money(revenue)}</div>
         <div class="kpi-sub">Giá vốn ước tính: ${money(cogs)}</div>
       </div>
       <div class="kpi-card green">
-        <div class="kpi-title"><span>Thực thu tiền về</span><span>💵 Tiền mặt / CK</span></div>
+        <div class="kpi-title"><span>Thực thu tiền về</span><span>Tiền mặt / CK</span></div>
         <div class="kpi-val good">${money(realCashIn)}</div>
         <div class="kpi-sub">Trả khi mua: ${money(cashFromSales)} · Thu nợ: ${money(cashFromPayLog)}</div>
       </div>
       <div class="kpi-card red">
-        <div class="kpi-title"><span>Chi phí vận hành</span><span>💸 ${periodExpenses.filter(x=>x.type==='expense').length} phiếu chi</span></div>
+        <div class="kpi-title"><span>Chi phí vận hành</span><span>${periodExpenses.filter(x=>x.type==='expense').length} phiếu chi</span></div>
         <div class="kpi-val bad">${money(opExpense)}</div>
         <div class="kpi-sub">Lãi ước tính: <b class="${estProfit>=0?'good':'bad'}">${money(estProfit)}</b></div>
       </div>
       <div class="kpi-card red" style="cursor:pointer;" onclick="go('finance')" title="Bấm để xem chi tiết Thu công nợ">
-        <div class="kpi-title"><span>Tổng công nợ phải thu</span><span>👉 Xem chi tiết</span></div>
+        <div class="kpi-title"><span>Tổng công nợ phải thu</span><span>Xem chi tiết</span></div>
         <div class="kpi-val ${totalDebtAll>0?'bad':'good'}">${money(totalDebtAll)}</div>
         <div class="kpi-sub">Phát sinh từ đơn kỳ này: ${money(periodDebt)}</div>
       </div>
       <div class="kpi-card blue" style="cursor:pointer;" onclick="go('calendar')" title="Bấm để mở Lịch hẹn">
-        <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>📅 ${aptRate}% hoàn thành</span></div>
+        <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${aptRate}% hoàn thành</span></div>
         <div class="kpi-val">${aptDone} / ${aptTotal} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
         <div class="kpi-sub">Đang chờ sắp lịch: <b>${waitPkgs.length}</b> gói liệu trình</div>
       </div>
       <div class="kpi-card purple" style="cursor:pointer;" onclick="go('products_services')">
-        <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>👥 ${db.customers.length} khách</span></div>
+        <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${db.customers.length} khách</span></div>
         <div class="kpi-val ${lowProducts.length?'bad':'good'}">${lowProducts.length} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
         <div class="kpi-sub">Tổng mặt hàng: ${db.products.length} SP · ${db.services.length} DV · ${db.treatments.length} LT</div>
       </div>
@@ -1576,10 +1891,10 @@ function dashboard(){
     <div class="dash-charts">
       <div class="box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <h2 style="margin:0;">📈 Biểu đồ Doanh số, Thực thu & Chi phí (${periodLabel})</h2>
+          <h2 style="margin:0;">Biểu đồ Doanh số, Thực thu & Chi phí (${periodLabel})</h2>
         </div>
         <div class="chart-legend">
-          <span><span class="chart-dot" style="background:#ae825f;"></span>Doanh số hóa đơn</span>
+          <span><span class="chart-dot" style="background:#A87B4F;"></span>Doanh số hóa đơn</span>
           <span><span class="chart-dot" style="background:var(--gold);"></span>Thực thu tiền về</span>
           <span><span class="chart-dot" style="background:#c24c50;"></span>Chi phí vận hành</span>
         </div>
@@ -1589,12 +1904,12 @@ function dashboard(){
       <div class="box">
         <h2 style="margin-bottom:12px;">Cơ cấu Doanh thu (${periodLabel})</h2>
         ${dashDonutSVG([
-          { label: 'Dịch vụ lẻ', val: revSvc, color: '#ae825f' },
+          { label: 'Dịch vụ lẻ', val: revSvc, color: '#A87B4F' },
           { label: 'Liệu trình', val: revTreat, color: '#238267' },
-          { label: 'Mỹ phẩm', val: revProd, color: '#3b7ddd' }
+          { label: 'Mỹ phẩm', val: revProd, color: '#262624' }
         ])}
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);">
-          <h3 style="margin-bottom:10px;">💸 Chi phí theo danh mục</h3>
+          <h3 style="margin-bottom:10px;">Chi phí theo danh mục</h3>
           ${expCats.length ? expCats.slice(0,5).map(([cat, amt])=>{
             const pct = opExpense ? Math.round((amt/opExpense)*100) : 0;
             return `<div class="hbar-row">
@@ -1632,8 +1947,8 @@ function dashboard(){
         }).join('') : '<p class="muted small">Chưa có lịch hẹn trong kỳ.</p>'}
         <h3 style="margin:14px 0 8px;color:#5c4638;">Khách chi tiêu cao</h3>
         ${topCusts.length ? topCusts.map(c=>`
-          <div class="line" style="margin:5px 0;font-size:13px;">
-            <span><b>${esc(c.name)}</b> <span class="muted small">(${c.orders} đơn)</span></span>
+          <div class="line" style="margin:6px 0;">
+            <span title="${esc(c.name)} (${c.orders} đơn)"><b style="display:inline;">${esc(c.name)}</b> <span class="muted small">(${c.orders} đơn)</span></span>
             <span><b>${money(c.total)}</b>${c.debt>0?` <span class="st-debt small">(nợ ${money(c.debt)})</span>`:''}</span>
           </div>
         `).join('') : '<p class="muted small">Chưa có khách mua trong kỳ.</p>'}
@@ -1648,11 +1963,17 @@ function dashboard(){
       </div>
     </div>
   `;
+  {const host=$('#dashboardHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',dashboardTools);}}
 }
 
 function toggleGroup(groupName) {
-  if (expandedGroups.has(groupName)) expandedGroups.delete(groupName);
-  else expandedGroups.add(groupName);
+  if (expandedGroups.has(groupName)) {
+    expandedGroups.delete(groupName);
+  } else {
+    expandedGroups.clear();
+    expandedGroups.add(groupName);
+    window._scrollOpenGroup = true;
+  }
   productsAndServicesPage();
 }
 
@@ -1830,18 +2151,24 @@ if(!Array.isArray(db.treatmentGroups)||!db.treatmentGroups.length) db.treatmentG
 const TH_STYLE = 'padding:8px 10px; font-size:12px; text-align:left; background:#f6efe7; color:#6b4a30; font-weight:600; white-space:nowrap;';
 const TD_STYLE = 'padding:9px 10px; vertical-align:middle; border-top:1px solid #f0e8e0;';
 
-function setProdPageTab(t){ prodPageTab = t; productsAndServicesPage(); }
+function setProdPageTab(t){ prodPageTab = t; productsAndServicesPage(); staggerReveal(); }
 
 function toggleFixedGroup(scope, grp){
   const set = scope === 'svc' ? svcExpanded : trExpanded;
-  if (set.has(grp)) set.delete(grp); else set.add(grp);
+  if (set.has(grp)) {
+    set.delete(grp);
+  } else {
+    set.clear();
+    set.add(grp);
+    window._scrollOpenGroup = true;
+  }
   productsAndServicesPage();
 }
 
 function prodTabsBar(){
   const tabs = [['treatment','Liệu trình'],['service','Dịch vụ'],['product','Sản phẩm']];
-  return `<div style="display:flex; gap:4px; border-bottom:2px solid #ece5de;">${tabs.map(([k,l]) => `
-    <button type="button" onclick="setProdPageTab('${k}')" style="padding:9px 18px; border:none; border-radius:8px 8px 0 0; cursor:pointer; font-weight:600; background:${prodPageTab===k?'var(--gold)':'transparent'}; color:${prodPageTab===k?'#fff':'#8f654c'};">${l}</button>`).join('')}
+  return `<div class="catalog-bottom-dock" role="tablist" aria-label="Danh mục Sản phẩm và Dịch vụ">${tabs.map(([k,l]) => `
+    <button type="button" role="tab" aria-selected="${prodPageTab===k}" class="catalog-dock-btn ${prodPageTab===k?'active':''}" onclick="setProdPageTab('${k}')">${l}</button>`).join('')}
   </div>`;
 }
 
@@ -1937,7 +2264,7 @@ function gridTable(widths, bodyHtml, minW){
 }
 
 function hdrRow(headers){
-  return `<tr>${headers.map((h, idx) => `<th style="${TH_STYLE}${idx===1?'min-width:230px;':''}">${h}</th>`).join('')}</tr>`;
+  return `<tr class="ps-col-head">${headers.map((h, idx) => `<th style="${TH_STYLE}${idx===1?'min-width:230px;':''}">${h}</th>`).join('')}</tr>`;
 }
 
 function groupHeadRow({ name, count, open, colspan, onclick, actionHtml, canEdit, scope }){
@@ -1945,7 +2272,7 @@ function groupHeadRow({ name, count, open, colspan, onclick, actionHtml, canEdit
   const dragAttrs = canEdit && scope
     ? `draggable="true" ondragstart="psDragStart(event,'group','${scope}','${grpJs}')" ondragover="psDragOver(event,'drag-over-grp')" ondragleave="psDragLeave(event,'drag-over-grp')" ondrop="psDropGroup(event,'${scope}','${grpJs}')"`
     : '';
-  return `<tr ${dragAttrs} onclick="${onclick}" style="cursor:pointer; background:${open?'#faf5ee':'#fff'}; border-top:1px solid #ece5de;">
+  return `<tr class="ps-group-row ${open?'open':''}" ${dragAttrs} onclick="${onclick}" style="cursor:pointer; background:${open?'#faf5ee':'#fff'}; border-top:1px solid #ece5de;">
     <td colspan="${colspan}" style="padding:10px;">
       <div style="display:flex; align-items:center; gap:8px;">
         ${canEdit && scope ? `<span class="drag-handle" title="Kéo thả để đổi vị trí nhóm" onclick="event.stopPropagation()">⋮⋮</span>` : ''}
@@ -1984,7 +2311,7 @@ function productTabBody(canEdit){
     rows += groupHeadRow({
       name: grp, count: `${items.length} SP`, open: isExpanded, colspan: 8, canEdit, scope: 'prod',
       onclick: `toggleGroup('${grpJs}')`,
-      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('prod','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteGroup('${grpJs}')">🗑 Xóa nhóm</button>` : ''
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('prod','${grpJs}')">Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteGroup('${grpJs}')">Xóa nhóm</button>` : ''
     });
     if (isExpanded) {
       rows += hdrRow(['STT','Tên sản phẩm','Giá bán','Giá niêm yết','Giá nhập','Tồn kho','Ghi chú','Xuất xứ','Thao tác']);
@@ -2022,10 +2349,10 @@ function productTabBody(canEdit){
   const toolbar = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0 8px;">
       <div><b style="font-size:16px;">Danh sách Sản phẩm / Mỹ phẩm</b>
-        <div class="muted small" style="margin-top:3px;">💡 Bấm vào từng Nhóm sản phẩm để mở rộng / thu gọn.</div></div>
+</div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select id="prodPriceFilter" style="width:auto; min-width:190px; padding:9px 12px;" onchange="prodPriceFilter=this.value; productsAndServicesPage();">
-          <option value="all" ${prodPriceFilter==='all'?'selected':''}>🔍 Lọc theo giá: Tất cả</option>
+          <option value="all" ${prodPriceFilter==='all'?'selected':''}>Lọc theo giá: Tất cả</option>
           <option value="under500" ${prodPriceFilter==='under500'?'selected':''}>Dưới 500.000 đ</option>
           <option value="500to1m" ${prodPriceFilter==='500to1m'?'selected':''}>500.000 đ – 1.000.000 đ</option>
           <option value="1mto2m" ${prodPriceFilter==='1mto2m'?'selected':''}>1.000.000 đ – 2.000.000 đ</option>
@@ -2054,7 +2381,7 @@ function serviceTabBody(canEdit){
     const open = svcExpanded.has(grp) || !!qSvc;
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     rows += groupHeadRow({ name: grp, count: `${items.length} DV`, open, colspan: 7, canEdit, scope: 'svc', onclick: `toggleFixedGroup('svc','${grpJs}')`,
-      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('svc','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('svc','${grpJs}')">Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteServiceGroup('${grpJs}')">Xóa nhóm</button>` : '' });
     if (open) {
       rows += hdrRow(['STT','Tên dịch vụ','Giá bán','Giảm giá','Tiêu hao','Hoa hồng','Thành tiền','Thao tác']);
       if (items.length === 0) {
@@ -2104,7 +2431,7 @@ function treatmentTabBody(canEdit){
     const open = trExpanded.has(grp) || !!qTr;
     const grpJs = grp.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     rows += groupHeadRow({ name: grp, count: `${items.length} LT`, open, colspan: 8, canEdit, scope: 'tr', onclick: `toggleFixedGroup('tr','${grpJs}')`,
-      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('tr','${grpJs}')">✏️ Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">🗑 Xóa nhóm</button>` : '' });
+      actionHtml: canEdit ? `<button class="secondary" style="font-size:12px; padding:5px 10px; margin-right:6px;" onclick="editGroupModal('tr','${grpJs}')">Sửa nhóm</button><button class="danger" style="font-size:12px; padding:5px 10px;" onclick="deleteTreatmentGroup('${grpJs}')">Xóa nhóm</button>` : '' });
     if (open) {
       rows += hdrRow(['STT','Tên liệu trình','Số buổi','Giá bán','Giảm giá','Tiêu hao','Hoa hồng','Thành tiền','Thao tác']);
       if (items.length === 0) {
@@ -2145,6 +2472,16 @@ function treatmentTabBody(canEdit){
   return toolbar + gridTable(['50px','auto','120px','120px','120px','140px','250px'], rows, 940);
 }
 
+function toggleCatalogTools(){
+  const panel=$('#catalogToolsPanel');
+  const button=panel?.querySelector('.customer-tools-toggle');
+  if(!panel || !button) return;
+  catalogToolsCollapsed=!catalogToolsCollapsed;
+  panel.classList.toggle('collapsed',catalogToolsCollapsed);
+  button.textContent=catalogToolsCollapsed?'›':'‹';
+  button.setAttribute('aria-label',`${catalogToolsCollapsed?'Mở':'Thu gọn'} công cụ danh mục`);
+  button.title=`${catalogToolsCollapsed?'Mở':'Thu gọn'} công cụ danh mục`;
+}
 function productsAndServicesPage(){
   const canEdit = ['owner','manager'].includes(user.role);
   const hadFocus = document.activeElement && document.activeElement.id === 'psSearchInput';
@@ -2153,18 +2490,35 @@ function productsAndServicesPage(){
   if (prodPageTab === 'treatment') body = treatmentTabBody(canEdit);
   else if (prodPageTab === 'service') body = serviceTabBody(canEdit);
   else body = productTabBody(canEdit);
-  $('#content').innerHTML = `
-    <div class="box">
-      <div class="toolbar" style="gap:8px;flex-wrap:wrap;">
-        <h2 style="margin:0;">Liệu trình, Dịch vụ & Sản phẩm</h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1;justify-content:flex-end;min-width:240px;">
-          <input id="psSearchInput" style="max-width:280px;" placeholder="Tìm theo tên hoặc mã SKU..." value="${esc(prodSearchQ)}" oninput="prodSearchQ=this.value; productsAndServicesPage()">
-          ${canEdit ? `<input type="file" id="psExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCatalogExcel(this)"><button type="button" class="secondary" onclick="$('#psExcelInput').click()">Nạp Excel</button>` : ''}
-          <button type="button" class="secondary" onclick="exportCatalogExcel()">Xuất Excel</button>
-        </div>
+    const catalogToolsHtml=`<div id="catalogToolsPanel" class="catalog-tools-panel">
+    <div class="catalog-tools-row">
+      <input id="psSearchInput" class="catalog-search" placeholder="Tìm theo tên hoặc mã SKU..." value="${esc(prodSearchQ)}" oninput="prodSearchQ=this.value; productsAndServicesPage()">
+      <div class="catalog-actions">
+        ${canEdit?`<input type="file" id="psExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCatalogExcel(this)"><button type="button" class="secondary" onclick="$('#psExcelInput').click()">Nạp Excel</button>`:''}
+        <button type="button" class="secondary" onclick="exportCatalogExcel()">Xuất Excel</button>
       </div>
-      <div style="margin-top:14px;">${prodTabsBar()}<div style="padding-top:4px;">${body}</div></div>
-    </div>`;
+    </div>
+  </div>`;$('#content').innerHTML = `
+    <div class="box catalog-main-box">
+      ${window.innerWidth<=1050?catalogToolsHtml:''}
+      <div class="catalog-body-wrap">${body}</div>
+    </div>
+    ${prodTabsBar()}`;
+  {const host=$('#catalogHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',catalogToolsHtml);}}
+  {
+    const tw = document.querySelector('.catalog-body-wrap .tablewrap');
+    const openRow = tw && tw.querySelector('.ps-group-row.open');
+    if (tw && openRow) {
+      const grpH = openRow.getBoundingClientRect().height || 46;
+      tw.style.setProperty('--ps-grp-h', grpH + 'px');
+      if (window._scrollOpenGroup) {
+        window._scrollOpenGroup = false;
+        tw.scrollTop = openRow.offsetTop;
+      }
+    } else {
+      window._scrollOpenGroup = false;
+    }
+  }
   if (hadFocus) {
     const inp = $('#psSearchInput');
     if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
@@ -2172,7 +2526,10 @@ function productsAndServicesPage(){
 }
 
 function modal(title,body,submit,wide=false){
-  $('#modalRoot').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal ${wide?'modal-wide':''}"><header><h2>${title}</h2><button onclick="closeModal()">✕</button></header><form id="modalForm">${body}<div class="actions"><button type="submit">${submit||'Lưu'}</button><button type="button" class="secondary" onclick="closeModal()">Hủy</button></div></form></div></div>`
+  $('#modalRoot').innerHTML=`<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal ${wide?'modal-wide':''}"><header><h2>${title}</h2><button onclick="closeModal()">✕</button></header><form id="modalForm">${body}<div class="actions"><button type="submit">${submit||'Lưu'}</button><button type="button" class="secondary" onclick="closeModal()">Hủy</button></div></form></div></div>`;
+  const mBox = $('#modalRoot .modal');
+  const mFields = [...$('#modalRoot').querySelectorAll('#modalForm .field, #modalForm .cust-history-pair')].slice(0, REVEAL_MAX);
+  applyStaggerList([mBox, ...mFields], REVEAL_MAX);
 }
 function closeModal(){$('#modalRoot').innerHTML=''}
 function f(label,name,value='',type='text',extra=''){return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}" ${extra} required></div>`}
@@ -2320,8 +2677,8 @@ function editProduct(i, defaultGroup){
   modal(i ? 'Sửa sản phẩm' : 'Thêm sản phẩm', `
     <div style="display:flex; gap:6px; margin-bottom:14px; border-bottom:1px solid #ece5de; padding-bottom:10px;">
       <button type="button" id="btn_tabInfo" style="flex:1; padding:8px; font-size:13px;" onclick="switchProdTab('tabInfo')">📋 Thông tin & Giá</button>
-      <button type="button" id="btn_tabIng" style="flex:1; padding:8px; font-size:13px; background:#f0e8e0; color:#5c4638;" onclick="switchProdTab('tabIng')">🧪 Thành phần</button>
-      <button type="button" id="btn_tabUse" style="flex:1; padding:8px; font-size:13px; background:#f0e8e0; color:#5c4638;" onclick="switchProdTab('tabUse')">✨ Công dụng</button>
+      <button type="button" id="btn_tabIng" style="flex:1; padding:8px; font-size:13px; background:#f0e8e0; color:#5c4638;" onclick="switchProdTab('tabIng')">Thành phần</button>
+      <button type="button" id="btn_tabUse" style="flex:1; padding:8px; font-size:13px; background:#f0e8e0; color:#5c4638;" onclick="switchProdTab('tabUse')">Công dụng</button>
     </div>
 
     <div id="tabInfo">
@@ -2403,6 +2760,17 @@ function deleteCustomer(cid){
   customers();
 }
 
+function toggleCustomerTools(){
+  const panel=$('#customerToolsPanel');
+  const button=panel?.querySelector('.customer-tools-toggle');
+  if(!panel || !button) return;
+  customerToolsCollapsed=!customerToolsCollapsed;
+  panel.classList.toggle('collapsed',customerToolsCollapsed);
+  button.textContent=customerToolsCollapsed?'›':'‹';
+  button.setAttribute('aria-label',`${customerToolsCollapsed?'Mở':'Thu gọn'} công cụ khách hàng`);
+  button.title=`${customerToolsCollapsed?'Mở':'Thu gọn'} công cụ khách hàng`;
+}
+
 function customers(){
   const keyword = (customerFilterKeyword || '').toLowerCase().trim();
   const codeNum = c => {
@@ -2449,27 +2817,33 @@ function customers(){
   const curPos = hadFocus ? document.activeElement.selectionStart : null;
 
   $('#content').innerHTML = `
-    <div class="box">
-      <div class="toolbar" style="gap:10px; flex-wrap:wrap;">
-        <h2>Danh sách Khách hàng</h2>
-        <div style="display:flex; gap:8px; flex:1; min-width:260px; max-width:540px; flex-wrap:wrap;">
-          <input id="customerSearchInput" style="flex:1; min-width:180px;" placeholder="🔍 Tìm theo tên, mã KH hoặc SĐT..." value="${esc(customerFilterKeyword)}" oninput="customerFilterKeyword=this.value; customers()">
-          <select style="width:auto; min-width:165px;" onchange="customerDebtFilter=this.value; customers()">
-            <option value="all" ${customerDebtFilter==='all'?'selected':''}>Tất cả</option>
-            <option value="debt" ${customerDebtFilter==='debt'?'selected':''}>Đang nợ</option>
-            <option value="prepaid" ${customerDebtFilter==='prepaid'?'selected':''}>Có thẻ trả trước</option>
-          </select>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <input type="file" id="custExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCustomersExcel(this)">
-          <button type="button" class="secondary" onclick="$('#custExcelInput').click()">Nạp Excel</button>
-          <button type="button" class="secondary" onclick="exportCustomersExcel()">Xuất Excel</button>
-          <button onclick="editCustomer()">+ Thêm khách hàng</button>
+
+      <div id="customerToolsPanel" class="customer-tools-panel">
+        <div class="customer-toolbar">
+          <div class="customer-filters">
+            <input id="customerSearchInput" style="flex:1; min-width:180px;" placeholder="Tìm theo tên, mã KH hoặc SĐT" value="${esc(customerFilterKeyword)}" oninput="customerFilterKeyword=this.value; customers()">
+            <select style="width:auto; min-width:165px;" onchange="customerDebtFilter=this.value; customers()">
+              <option value="all" ${customerDebtFilter==='all'?'selected':''}>Tất cả</option>
+              <option value="debt" ${customerDebtFilter==='debt'?'selected':''}>Đang nợ</option>
+              <option value="prepaid" ${customerDebtFilter==='prepaid'?'selected':''}>Có thẻ trả trước</option>
+            </select>
+          </div>
+          <div class="customer-actions">
+            <input type="file" id="custExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCustomersExcel(this)">
+            <button type="button" class="secondary" onclick="$('#custExcelInput').click()">Nạp Excel</button>
+            <button type="button" class="secondary" onclick="exportCustomersExcel()">Xuất Excel</button>
+            <button onclick="editCustomer()">+ Thêm khách hàng</button>
+          </div>
         </div>
       </div>
-      <p class="hint" style="margin-top:-5px; margin-bottom:12px;">💡 <b>Mẹo:</b> Nhấp đúp vào dòng khách hàng bất kỳ để xem lịch sử mua hàng / chốt liệu trình và chỉnh sửa thông tin.</p>
-      ${table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows)}
-    </div>`;
+      ${table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows).replace('class="tablewrap"','class="tablewrap customer-table-wrap"')}`;
+
+  const customerTools = $('#content #customerToolsPanel');
+  const customerToolsHost = $('#customerHeaderTools');
+  if (customerTools && customerToolsHost) {
+    customerToolsHost.replaceChildren();
+    if (window.innerWidth > 1050) customerToolsHost.appendChild(customerTools);
+  }
 
   if (hadFocus) {
     const inp = $('#customerSearchInput');
@@ -3206,8 +3580,8 @@ function editCustomer(i){
       </div>
       <div style="grid-column: 2 / -1;">
         <div class="cust-history-pair" style="margin-bottom:10px;">
-          <h3 style="margin:0; color:var(--gold);">📜 Lịch sử mua hàng</h3>
-          <h3 style="margin:0; color:var(--green);">💆 Lịch sử Liệu trình & Tiến độ thực hiện</h3>
+          <h3 style="margin:0; color:var(--gold);">Lịch sử mua hàng</h3>
+          <h3 style="margin:0; color:var(--green);">Lịch sử Liệu trình & Tiến độ thực hiện</h3>
         </div>
         <div style="max-height:70vh; overflow-y:auto; padding-right:4px;">
           ${pairsHtml}
@@ -3274,7 +3648,7 @@ function orderedCatalogList(type){
 function showSaleProductDetail(pid){
   const p = db.products.find(x => Number(x.id) === Number(pid));
   if(!p) return;
-  modal('📦 Chi tiết sản phẩm', `
+  modal('Chi tiết sản phẩm', `
     <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;max-height:65vh;overflow-y:auto;padding-right:4px;">
       <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:12px;">
         <div style="font-size:15.5px;font-weight:800;color:#5c4638;">${esc(p.name)}</div>
@@ -3282,11 +3656,11 @@ function showSaleProductDetail(pid){
         ${p.note ? `<div style="margin-top:6px;color:#8f654c;"><b>Ghi chú:</b> ${esc(p.note)}</div>` : `<div class="muted small" style="margin-top:6px;"><b>Ghi chú:</b> Không có</div>`}
       </div>
       <div>
-        <div style="font-weight:700;color:var(--gold);margin-bottom:4px;">🧪 Thành phần</div>
+        <div style="font-weight:700;color:var(--gold);margin-bottom:4px;">Thành phần</div>
         <div style="background:#fff;border:1px solid #ece5de;border-radius:9px;padding:10px;white-space:pre-wrap;line-height:1.6;">${esc(p.ingredients || 'Chưa cập nhật thành phần.')}</div>
       </div>
       <div>
-        <div style="font-weight:700;color:var(--green);margin-bottom:4px;">✨ Công dụng</div>
+        <div style="font-weight:700;color:var(--green);margin-bottom:4px;">Công dụng</div>
         <div style="background:#fff;border:1px solid #ece5de;border-radius:9px;padding:10px;white-space:pre-wrap;line-height:1.6;">${esc(p.usage || 'Chưa cập nhật công dụng.')}</div>
       </div>
     </div>
@@ -3407,7 +3781,7 @@ function toggleSaleCustomBox(){
   const box = $('#saleCustomBox');
   const btn = $('#saleCustomToggleBtn');
   if(box) box.style.display = saleShowCustom ? 'block' : 'none';
-  if(btn) btn.textContent = saleShowCustom ? '▲ Thu gọn nhập tay ngoài danh mục' : '✍️ + Nhập tay mặt hàng ngoài danh mục';
+  if(btn) btn.textContent = saleShowCustom ? '▲ Thu gọn nhập tay ngoài danh mục' : '+ Nhập tay mặt hàng ngoài danh mục';
 }
 
 function renderSaleCustomerDD(show){
@@ -3589,7 +3963,7 @@ function sales(){
         <div class="two" style="margin-top:0">
           <div class="box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <h2 style="margin:0;">💳 Hóa Đơn Nạp Thẻ Trả Trước</h2>
+              <h2 style="margin:0;">Hóa Đơn Nạp Thẻ Trả Trước</h2>
               <button type="button" class="secondary" onclick="exitPrepaidTopupMode()">← Tạo hóa đơn mới</button>
             </div>
             <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:14px;margin-bottom:14px;">
@@ -3616,7 +3990,7 @@ function sales(){
               <div class="muted small" style="margin-top:8px;font-style:italic;text-align:center;">Số dư thẻ trả trước dùng để thanh toán dịch vụ, liệu trình &amp; mỹ phẩm tại Spa.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" style="flex:1;background:var(--gold);padding:11px 16px;font-size:14px;" onclick="confirmAndPrintPrepaidTopup()">🖨️ Xác nhận &amp; In hóa đơn nạp thẻ</button>
+              <button type="button" style="flex:1;background:var(--gold);padding:11px 16px;font-size:14px;" onclick="confirmAndPrintPrepaidTopup()">Xác nhận &amp; In hóa đơn nạp thẻ</button>
               <button type="button" class="secondary" onclick="exitPrepaidTopupMode()">Hủy</button>
             </div>
           </div>
@@ -3645,7 +4019,7 @@ function sales(){
         <div class="two" style="margin-top:0">
           <div class="box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <h2 style="margin:0;">💳 Phiếu Thu Công Nợ — ${esc(s.code || ('DH'+s.id))}</h2>
+              <h2 style="margin:0;">Phiếu Thu Công Nợ — ${esc(s.code || ('DH'+s.id))}</h2>
               <button type="button" class="secondary" onclick="exitDebtCollectMode()">← Tạo hóa đơn mới</button>
             </div>
             <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:12px;margin-bottom:14px;">
@@ -3687,11 +4061,11 @@ function sales(){
             </div>
             <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;user-select:none;">
               <input type="checkbox" id="autoPrintChk" style="width:auto;" ${localStorage.getItem('ly_md_auto_print')==='1'?'checked':''} onchange="localStorage.setItem('ly_md_auto_print', this.checked?'1':'0')">
-              🖨 Tự động in phiếu ngay khi hoàn tất thu nợ (GPOS G303)
+              Tự động in phiếu ngay khi hoàn tất thu nợ (GPOS G303)
             </label>
             <div class="actions">
               <button style="flex:1;background:var(--green);" onclick="submitDebtCollectOnSales(${s.id})">✓ Hoàn tất thu công nợ</button>
-              <button type="button" class="secondary" onclick="printDebtReceiptPreview(${s.id})">🖨 In phiếu thu công nợ</button>
+              <button type="button" class="secondary" onclick="printDebtReceiptPreview(${s.id})">In phiếu thu công nợ</button>
             </div>
           </div>
         </div>`;
@@ -3705,7 +4079,7 @@ function sales(){
   const typeLabel = saleType==='product'?'mỹ phẩm':saleType==='service'?'dịch vụ':'liệu trình';
 
   $('#content').innerHTML = `
-    <div class="two" style="margin-top:0">
+    <div class="two split-scroll-two" style="margin-top:0">
       <div class="box">
         <h2>Tạo hóa đơn</h2>
         <div class="formgrid" style="margin-bottom:8px;">
@@ -3733,15 +4107,14 @@ function sales(){
         <div class="field">
           <label>Loại mặt hàng muốn thêm</label>
           <div style="display:flex; gap:8px; margin-top:5px;">
-            <button type="button" style="flex:1; ${saleType==='product'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('product')">🛍️ Mỹ phẩm</button>
-            <button type="button" style="flex:1; ${saleType==='service'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('service')">💆 Dịch vụ</button>
-            <button type="button" style="flex:1; ${saleType==='treatment'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('treatment')">🎟️ Liệu trình</button>
+            <button type="button" style="flex:1; ${saleType==='product'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('product')">Mỹ phẩm</button>
+            <button type="button" style="flex:1; ${saleType==='service'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('service')">Dịch vụ</button>
+            <button type="button" style="flex:1; ${saleType==='treatment'?'':'background:#f0e8e0; color:#5c4638;'}" onclick="switchSaleType('treatment')">Liệu trình</button>
           </div>
         </div>
 
-        <div class="field" style="margin-bottom:4px;">
-          <label>Tìm & chọn nhanh ${typeLabel} <span class="muted small">(bấm <b>+ Thêm</b> để đưa thẳng vào đơn, hoặc bấm chọn dòng để chỉnh SL/giảm giá bên dưới)</span></label>
-          <input id="saleSearchInput" placeholder="🔍 Gõ tên hoặc mã ${typeLabel} (không cần gõ dấu)..." value="${esc(saleSearchQ)}" oninput="saleSearchQ=this.value; renderSalePicker();">
+        <div class="field" style="margin-bottom:4px;"><label>Tìm & chọn nhanh ${typeLabel} <span class="muted small">(bấm <b>+ Thêm</b> để đưa thẳng vào đơn, hoặc bấm chọn dòng để chỉnh SL/giảm giá bên dưới)</span></label>
+          <input id="saleSearchInput" placeholder="Tìm tên hoặc mã ${typeLabel}" value="${esc(saleSearchQ)}" oninput="saleSearchQ=this.value; renderSalePicker();">
           <div class="sale-groups">
             <button type="button" class="sale-grp-btn ${saleGroupFilter==='all'?'active':''}" onclick="setSaleGroup('all')">Tất cả</button>
             ${groups.map(g=>{
@@ -3754,7 +4127,7 @@ function sales(){
 
         <div style="margin:10px 0;">
           <button type="button" id="saleCustomToggleBtn" class="secondary" style="width:100%;font-size:12.5px;padding:7px 12px;border:1px dashed var(--gold);background:#faf6f0;color:#7a5436;" onclick="toggleSaleCustomBox()">
-            ${saleShowCustom ? '▲ Thu gọn nhập tay ngoài danh mục' : '✍️ + Nhập tay mặt hàng ngoài danh mục'}
+            ${saleShowCustom ? '▲ Thu gọn nhập tay ngoài danh mục' : '+ Nhập tay mặt hàng ngoài danh mục'}
           </button>
           <div id="saleCustomBox" style="display:${saleShowCustom?'block':'none'}; border: 1px dashed var(--gold); padding: 10px; border-radius: 9px; margin-top: 8px; background: #faf6f0;">
             <div class="field" style="margin-top:0;"><label style="font-size:12px;">Tên mặt hàng nhập tay</label><input id="saleCustomName" placeholder="VD: Thuốc bôi phụ trợ..."></div>
@@ -3793,11 +4166,16 @@ function sales(){
             </div>
             <div class="field"><label>Khách trả ngay (đ)</label><input id="salePaid" type="text" inputmode="numeric" value="" placeholder="0" oninput="onMoneyInput(this);this.dataset.touched='1';refreshSaleTotals()"></div>
           </div>
+          ${user && ['owner','manager'].includes(user.role) ? `
+            <div class="field" style="margin-top:10px;">
+              <label style="color:var(--gold-ink);font-weight:700;">Ngày xuất hóa đơn (Chủ Spa / Quản lý)</label>
+              <input id="saleAtInput" type="datetime-local" value="${toLocalDatetimeInput(new Date())}" style="border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;">
+            </div>` : ''}
           <div id="salePrepaidBox" style="display:none;margin-top:8px;padding:8px 10px;background:#eef8f3;border:1px solid #bfe3d1;border-radius:9px;">
             <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;cursor:pointer;margin:0;">
               <span style="display:flex;align-items:center;gap:7px;">
                 <input type="checkbox" id="usePrepaidChk" style="width:auto;" onchange="$('#salePaid')&&delete $('#salePaid').dataset.touched;refreshSaleTotals()">
-                <span>💳 Trừ từ thẻ trả trước (<b id="prepaidAvailTxt">0 đ</b>)</span>
+                <span>Trừ từ thẻ trả trước (<b id="prepaidAvailTxt">0 đ</b>)</span>
               </span>
               <b id="prepaidUsedTxt" class="good">0 đ</b>
             </label>
@@ -3805,7 +4183,7 @@ function sales(){
           <div class="money-row total"><span>Còn lại (công nợ)</span><b id="sumDebt" class="st-paid">0 đ</b></div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;user-select:none;">
             <input type="checkbox" id="autoPrintChk" style="width:auto;" ${localStorage.getItem('ly_md_auto_print')==='1'?'checked':''} onchange="localStorage.setItem('ly_md_auto_print', this.checked?'1':'0')">
-            🖨 Tự động in phiếu ngay khi hoàn tất thanh toán (GPOS G303)
+            Tự động in phiếu ngay khi hoàn tất thanh toán (GPOS G303)
           </label>
           <button id="checkoutBtn" style="width:100%;margin-top:10px;" ${!cart.length?'disabled':''} onclick="checkout()">Hoàn tất thanh toán</button>
         </div>
@@ -3830,7 +4208,7 @@ function sales(){
           <td><b>${money(s.total)}</b></td><td>${money(s.paid||0)}</td>
           <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
           <td class="${saleStatusClass(s)}">${saleStatusLabel(s)}</td>
-          <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">🖨 In phiếu</button> <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
+          <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">In phiếu</button>${user && ['owner','manager'].includes(user.role) ? ` <button class="secondary" style="border:1px solid var(--gold);color:var(--gold-ink);" onclick="editSaleDateModal(${s.id})">Sửa ngày</button>` : ''} <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
         </tr>`));
       })()}
     </div>`;
@@ -3874,7 +4252,7 @@ function saleDebtHint(){
   const pp = cust ? Number(cust.prepaidBalance || 0) : 0;
   const parts = [];
   if(d > 0) parts.push(`<span class="st-debt">Khách còn nợ ${money(d)}</span>`);
-  if(pp > 0) parts.push(`<span class="good">💳 Thẻ trả trước: <b>${money(pp)}</b></span>`);
+  if(pp > 0) parts.push(`<span class="good">Thẻ trả trước: <b>${money(pp)}</b></span>`);
   hint.innerHTML = parts.join(' · ');
   refreshSaleTotals();
 }
@@ -4068,19 +4446,30 @@ function checkout(){
     custObj.prepaidBalance = Math.max(Number(custObj.prepaidBalance || 0) - prepaidUsed, 0);
   }
 
+  let saleDateObj = new Date();
+  if(user && ['owner','manager'].includes(user.role)){
+    const rawSaleAt = $('#saleAtInput')?.value;
+    if(rawSaleAt){
+      const parsedAt = new Date(rawSaleAt);
+      if(!isNaN(parsedAt.getTime())) saleDateObj = parsedAt;
+    }
+  }
+  const saleAtISO = saleDateObj.toISOString();
+  const saleDateLocal = isoLocal(saleDateObj);
+
   const items = cart.map(x=>({ type:x.type, id:x.id, name:x.name, price:Number(x.price||0), cost:Number(x.cost||0), qty:Number(x.qty||0), discount:Number(x.discount||0), lineTotal:cartLineTotal(x), sessions:Number(x.sessions||1) }));
   for(const x of items){
     if(x.type==='product' && !String(x.id).startsWith('custom_')){
       const prod = db.products.find(p=>p.id===x.id);
       if(prod){
         prod.stock -= x.qty;
-        db.stockMoves.push({id:id(),at:today(),product:x.name,type:'sale',qty:-x.qty,by:user.name});
+        db.stockMoves.push({id:id(),at:saleAtISO,product:x.name,type:'sale',qty:-x.qty,by:user.name});
       }
     }
   }
 
   const sid = id();
-  const sale={ id:sid, code:'DH-'+String(sid).padStart(4,'0'), at:today(), customer, customerId, items,
+  const sale={ id:sid, code:'DH-'+String(sid).padStart(4,'0'), at:saleAtISO, customer, customerId, items,
     subtotal, discountType:discType, discountValue:discValue, discountAmt, total, prepaidUsed, paidCash, paid, debt, payMethod,
     status: debt>0 ? (paid>0?'partial':'debt') : 'paid',
     cost: items.reduce((s,x)=>s+x.cost*x.qty,0), by:user.name };
@@ -4100,7 +4489,7 @@ function checkout(){
           itemType: it.type,
           serviceId: it.id,
           itemName: it.name,
-          purchasedAt: isoLocal(new Date()),
+          purchasedAt: saleDateLocal,
           totalSessions: totalSessions
         });
       }
@@ -4116,6 +4505,28 @@ function checkout(){
   } else {
     alert(`Đã tạo ${sale.code} • Tổng ${money(total)}${debt>0?' • Còn nợ '+money(debt):''}`);
   }
+}
+
+function editSaleDateModal(sid){
+  if(!user || !['owner','manager'].includes(user.role)) return alert('Chỉ Chủ Spa hoặc Quản lý mới được sửa ngày hóa đơn.');
+  const s = db.sales.find(x => x.id === Number(sid));
+  if(!s) return;
+  modal('Sửa ngày hóa đơn · ' + (s.code || ('DH'+s.id)), `
+    <div class="field"><label>Khách hàng / Tổng đơn</label><input value="${esc(s.customer)} · ${money(s.total)}" disabled></div>
+    <div class="field">
+      <label style="color:var(--gold-ink);font-weight:700;">Ngày xuất hóa đơn mới</label>
+      <input name="saleAt" type="datetime-local" value="${toLocalDatetimeInput(s.at)}" style="border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;" required>
+    </div>`, 'Lưu ngày mới');
+  submitModal(t => {
+    const raw = (t.saleAt?.value || '').trim();
+    const parsed = new Date(raw);
+    if(!raw || isNaN(parsed.getTime())) throw Error('Vui lòng chọn ngày giờ hợp lệ.');
+    s.at = parsed.toISOString();
+    const localDate = isoLocal(parsed);
+    (db.purchasedPackages || []).forEach(p => {
+      if(Number(p.saleId) === Number(s.id)) p.purchasedAt = localDate;
+    });
+  });
 }
 
 function collectDebt(sid){
@@ -4933,7 +5344,7 @@ function giftBoxPage(){
   const curPos = focusId ? document.activeElement.selectionStart : null;
 
   $('#content').innerHTML = `
-    <div class="two" style="margin-top:0;">
+    <div class="two split-scroll-two" style="margin-top:0;">
       <div class="box">
         <h2>Tạo Gift box</h2>
         <div class="formgrid" style="margin-bottom:8px;">
@@ -4962,8 +5373,7 @@ function giftBoxPage(){
           </div>
         </div>
 
-        <div class="field" style="margin-top:10px;">
-          <label>Chọn sản phẩm đưa vào Gift box</label>
+        <div class="field" style="margin-top:10px;"><label>Chọn sản phẩm đưa vào Gift box</label>
           <input id="gbSearchInput" placeholder="Gõ tên hoặc mã sản phẩm..." value="${esc(gbSearchQ)}" oninput="gbSearchQ=this.value; renderGiftBoxPicker()">
           <div class="sale-groups">
             ${groups.map(g => `
@@ -5145,7 +5555,7 @@ function stockModal(){
   });
 }
 
-let finOpenDebt = true, finOpenExpense = true,
+let finTab = 'debt', finOpenDebt = true, finOpenExpense = true,
     finPeriodMode = 'month', finRefDate = isoLocal(new Date()), finCatFilter = 'all', finSearchQ = '',
     finDebtSearchQ = '', finDebtStatusFilter = 'all', finDebtPeriodMode = 'all', finDebtRefDate = isoLocal(new Date()), finDebtSort = 'newest';
 
@@ -5229,6 +5639,7 @@ function deleteExpense(eid){
   finance();
 }
 
+function setFinTab(t){ finTab = t; finance(); staggerReveal(); }
 function finance(){
   const debtRange = finDebtPeriodRange();
   const dq = (finDebtSearchQ || '').toLowerCase().trim();
@@ -5278,131 +5689,141 @@ function finance(){
   const finFocusId = (document.activeElement && (document.activeElement.id === 'finSearchInp' || document.activeElement.id === 'finDebtSearchInp')) ? document.activeElement.id : null;
   const finCurPos = finFocusId ? document.activeElement.selectionStart : null;
 
+  const debtBodyHtml = `
+    <div class="finance-top-block">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Thu công nợ</h2>
+          <span class="tag" style="background:${debtSales.length?'#fde8e8':'#e4f4e9'}; color:${debtSales.length?'#c24c50':'#238267'}; font-weight:700;">
+            ${debtSales.length} hóa đơn · Còn nợ: ${money(totalDebt)}
+          </span>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding:10px 12px; background:#faf5ef; border:1px solid #eadfd5; border-radius:10px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${[['all','Tất cả'],['day','Ngày'],['week','Tuần'],['month','Tháng']].map(([k,l])=>`
+            <button type="button" class="${finDebtPeriodMode===k?'':'secondary'}" style="padding:6px 12px;font-size:12.5px;" onclick="finDebtPeriodMode='${k}';finance()">${l}</button>
+          `).join('')}
+        </div>
+        ${finDebtPeriodMode !== 'all' ? `
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(-1)">← Trước</button>
+            <b style="min-width:165px; text-align:center; color:#5c4638;">${debtRange.label}</b>
+            <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(1)">Sau →</button>
+            <input type="date" value="${finDebtRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finDebtRefDate=this.value;finance();}">
+          </div>
+        ` : '<b>Đang xem tất cả thời gian</b>'}
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <input id="finDebtSearchInp" style="flex:1; min-width:220px; padding:8px 10px;" placeholder="Tìm tên khách, SĐT, mã ĐH hoặc dịch vụ" value="${esc(finDebtSearchQ)}" oninput="finDebtSearchQ=this.value; finance()">
+        <select style="width:auto; min-width:185px; padding:8px 10px;" onchange="finDebtStatusFilter=this.value; finance()">
+          <option value="all" ${finDebtStatusFilter==='all'?'selected':''}>Tất cả trạng thái nợ</option>
+          <option value="partial" ${finDebtStatusFilter==='partial'?'selected':''}>Trả trước · nợ một phần</option>
+          <option value="debt" ${finDebtStatusFilter==='debt'?'selected':''}>Chưa trả (Nợ 100%)</option>
+        </select>
+        <select style="width:auto; min-width:170px; padding:8px 10px;" onchange="finDebtSort=this.value; finance()">
+          <option value="newest" ${finDebtSort==='newest'?'selected':''}>Đơn mới nhất</option>
+          <option value="highest" ${finDebtSort==='highest'?'selected':''}>Nợ nhiều nhất</option>
+          <option value="oldest" ${finDebtSort==='oldest'?'selected':''}>Nợ lâu nhất</option>
+        </select>
+      </div>
+    </div>
+
+    ${table(
+      ['Mã ĐH','Ngày mua','Khách hàng','Dịch vụ / Sản phẩm đã mua','Tổng đơn','Đã trả','Còn nợ','Thao tác'],
+      debtSales.map(s => {
+        const itemsHtml = (s.items || []).length
+          ? `<div class="debt-items-list">${(s.items || []).map(it => {
+              const typeLabel = it.type === 'product' ? 'Mỹ phẩm' : (it.type === 'treatment' ? 'Liệu trình' : 'Dịch vụ');
+              const lt = it.lineTotal != null ? Number(it.lineTotal) : Math.max(Number(it.price || 0) * Number(it.qty || 1) - Number(it.discount || 0), 0);
+              return `<div class="debt-item-row">
+                <span class="debt-item-name">- ${esc(it.name)}</span>
+                <span class="debt-item-qty">x ${Number(it.qty || 1)}</span>
+                <span class="debt-item-price">— ${money(lt)}</span>
+                <span class="debt-item-type">(${typeLabel})</span>
+              </div>`;
+            }).join('')}</div>`
+          : '—';
+        return `<tr>
+          <td><b>${esc(s.code || ('DH'+s.id))}</b></td>
+          <td class="small">${date(s.at)}</td>
+          <td><b>${esc(s.customer)}</b></td>
+          <td class="small">${itemsHtml}</td>
+          <td>${money(s.total)}</td>
+          <td class="good">${money(s.paid||0)}</td>
+          <td class="st-debt">${money(s.debt||0)}</td>
+          <td>
+            <button onclick="goCollectDebtOnSales(${s.id})">Thu công nợ</button>
+          </td>
+        </tr>`;
+      }),
+      'debt-table'
+    )}`;
+
+  const expenseBodyHtml = `
+    <div class="finance-top-block">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Chi phí vận hành & Thu khác</h2>
+          <span class="tag" style="background:#fceaea; color:#c24c50; font-weight:700;">Chi: ${money(sumExp)}</span>
+          <span class="tag" style="background:#e4f4e9; color:#238267; font-weight:700;">Thu: ${money(sumInc)}</span>
+        </div>
+        <button onclick="expenseModal()">+ Ghi khoản thu / chi</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 12px; background:#faf5ef; border:1px solid #eadfd5; border-radius:10px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${[['day','Ngày'],['week','Tuần'],['month','Tháng'],['all','Tất cả']].map(([k,l])=>`
+            <button type="button" class="${finPeriodMode===k?'':'secondary'}" style="padding:6px 12px;font-size:12.5px;" onclick="finPeriodMode='${k}';finance()">${l}</button>
+          `).join('')}
+        </div>
+        ${finPeriodMode !== 'all' ? `
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(-1)">← Trước</button>
+            <b style="min-width:165px; text-align:center; color:#5c4638;">${range.label}</b>
+            <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(1)">Sau →</button>
+            <input type="date" value="${finRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finRefDate=this.value;finance();}">
+          </div>
+        ` : '<b>Đang xem tất cả thời gian</b>'}
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <select style="width:auto; min-width:190px; padding:8px 10px;" onchange="finCatFilter=this.value; finance()">
+          <option value="all" ${finCatFilter==='all'?'selected':''}>Tất cả danh mục</option>
+          ${EXPENSE_CATEGORIES.map(c=>`<option value="${esc(c)}" ${finCatFilter===c?'selected':''}>${esc(c)}</option>`).join('')}
+        </select>
+        <input id="finSearchInp" style="flex:1; min-width:200px; padding:8px 10px;" placeholder="Tìm nội dung, người tạo, phương thức" value="${esc(finSearchQ)}" oninput="finSearchQ=this.value; finance()">
+      </div>
+    </div>
+
+    ${table(
+      ['Ngày phát sinh','Loại','Danh mục','Nội dung chi tiết','Phương thức','Số tiền','Người tạo','Thao tác'],
+      filteredExpenses.map(x => {
+        const cat = x.category || (x.type === 'income' ? 'Thu khác' : 'Chi phí khác');
+        return `<tr>
+          <td class="small">${date(x.at)}</td>
+          <td><span class="tag" style="background:${x.type==='expense'?'#fceaea':'#e4f4e9'};color:${x.type==='expense'?'#c24c50':'#238267'};">${x.type==='expense'?'Chi phí':'Thu khác'}</span></td>
+          <td class="small"><b>${esc(cat)}</b></td>
+          <td>${esc(x.note)}</td>
+          <td class="small muted">${esc(x.method || 'Tiền mặt')}</td>
+          <td class="${x.type==='expense'?'bad':'good'}"><b>${x.type==='expense'?'-':'+'}${money(x.amount)}</b></td>
+          <td class="small">${esc(x.by)}</td>
+          <td><button class="danger" onclick="deleteExpense(${x.id})">Xóa</button></td>
+        </tr>`;
+      })
+    )}`;
+
   $('#content').innerHTML = `
-    <div style="display:flex; flex-direction:column; gap:16px;">
-
-      <!-- BẢNG 1: THU CÔNG NỢ -->
-      <div class="box" style="padding:0; overflow:hidden;">
-        <div onclick="finOpenDebt=!finOpenDebt; finance()" style="cursor:pointer; padding:16px 20px; background:${finOpenDebt?'#fcf7f2':'#fff'}; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:${finOpenDebt?'1px solid var(--line)':'0'};">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:13px; color:var(--gold);">${finOpenDebt?'▼':'▶'}</span>
-            <h2 style="margin:0;">💳 Thu công nợ</h2>
-            <span class="tag" style="background:${debtSales.length?'#fde8e8':'#e4f4e9'}; color:${debtSales.length?'#c24c50':'#238267'}; font-weight:700;">
-              ${debtSales.length} hóa đơn · Còn nợ: ${money(totalDebt)}
-            </span>
-          </div>
-          <span class="muted small">Bấm để thu gọn / mở rộng</span>
-        </div>
-
-        ${finOpenDebt ? `<div style="padding:16px 20px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding:10px 12px; background:#faf5ef; border:1px solid #eadfd5; border-radius:10px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${[['all','Tất cả'],['day','Ngày'],['week','Tuần'],['month','Tháng']].map(([k,l])=>`
-                <button type="button" class="${finDebtPeriodMode===k?'':'secondary'}" style="padding:6px 12px;font-size:12.5px;" onclick="finDebtPeriodMode='${k}';finance()">${l}</button>
-              `).join('')}
-            </div>
-            ${finDebtPeriodMode !== 'all' ? `
-              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(-1)">← Trước</button>
-                <b style="min-width:165px; text-align:center; color:#5c4638;">${debtRange.label}</b>
-                <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(1)">Sau →</button>
-                <input type="date" value="${finDebtRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finDebtRefDate=this.value;finance();}">
-              </div>
-            ` : '<b>Đang xem tất cả thời gian</b>'}
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-            <input id="finDebtSearchInp" style="flex:1; min-width:220px; padding:8px 10px;" placeholder="🔍 Tìm tên khách, SĐT, mã ĐH hoặc dịch vụ..." value="${esc(finDebtSearchQ)}" oninput="finDebtSearchQ=this.value; finance()">
-            <select style="width:auto; min-width:185px; padding:8px 10px;" onchange="finDebtStatusFilter=this.value; finance()">
-              <option value="all" ${finDebtStatusFilter==='all'?'selected':''}>💳 Tất cả trạng thái nợ</option>
-              <option value="partial" ${finDebtStatusFilter==='partial'?'selected':''}>Trả trước · nợ một phần</option>
-              <option value="debt" ${finDebtStatusFilter==='debt'?'selected':''}>Chưa trả (Nợ 100%)</option>
-            </select>
-            <select style="width:auto; min-width:170px; padding:8px 10px;" onchange="finDebtSort=this.value; finance()">
-              <option value="newest" ${finDebtSort==='newest'?'selected':''}>🕒 Đơn mới nhất</option>
-              <option value="highest" ${finDebtSort==='highest'?'selected':''}>💰 Nợ nhiều nhất</option>
-              <option value="oldest" ${finDebtSort==='oldest'?'selected':''}>⏳ Nợ lâu nhất</option>
-            </select>
-          </div>
-
-          ${table(
-            ['Mã ĐH','Ngày mua','Khách hàng','Dịch vụ / Sản phẩm đã mua','Tổng đơn','Đã trả','Còn nợ','Thao tác'],
-            debtSales.map(s => {
-              const itemsText = (s.items || []).map(it => `${esc(it.name)} (x${it.qty})`).join(', ');
-              return `<tr>
-                <td><b>${esc(s.code || ('DH'+s.id))}</b></td>
-                <td class="small">${date(s.at)}</td>
-                <td><b>${esc(s.customer)}</b></td>
-                <td class="small">${itemsText || '—'}</td>
-                <td>${money(s.total)}</td>
-                <td class="good">${money(s.paid||0)}</td>
-                <td class="st-debt">${money(s.debt||0)}</td>
-                <td style="white-space:nowrap;">
-                  <button onclick="goCollectDebtOnSales(${s.id})">💳 Thu công nợ</button>
-                </td>
-              </tr>`;
-            })
-          )}
-        </div>` : ''}
+    <div class="box catalog-main-box">
+      <div class="catalog-body-wrap">
+        ${finTab === 'debt' ? debtBodyHtml : expenseBodyHtml}
       </div>
-
-      <!-- BẢNG 2: CHI PHÍ VẬN HÀNH -->
-      <div class="box" style="padding:0; overflow:hidden;">
-        <div onclick="finOpenExpense=!finOpenExpense; finance()" style="cursor:pointer; padding:16px 20px; background:${finOpenExpense?'#fcf7f2':'#fff'}; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-bottom:${finOpenExpense?'1px solid var(--line)':'0'};">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:13px; color:var(--gold);">${finOpenExpense?'▼':'▶'}</span>
-            <h2 style="margin:0;">💸 Chi phí vận hành & Thu khác</h2>
-            <span class="tag" style="background:#fceaea; color:#c24c50; font-weight:700;">Chi: ${money(sumExp)}</span>
-            <span class="tag" style="background:#e4f4e9; color:#238267; font-weight:700;">Thu: ${money(sumInc)}</span>
-          </div>
-          <div onclick="event.stopPropagation()">
-            <button onclick="expenseModal()">+ Ghi khoản thu / chi</button>
-          </div>
-        </div>
-
-        ${finOpenExpense ? `<div style="padding:16px 20px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 12px; background:#faf5ef; border:1px solid #eadfd5; border-radius:10px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${[['day','Ngày'],['week','Tuần'],['month','Tháng'],['all','Tất cả']].map(([k,l])=>`
-                <button type="button" class="${finPeriodMode===k?'':'secondary'}" style="padding:6px 12px;font-size:12.5px;" onclick="finPeriodMode='${k}';finance()">${l}</button>
-              `).join('')}
-            </div>
-            ${finPeriodMode !== 'all' ? `
-              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(-1)">← Trước</button>
-                <b style="min-width:165px; text-align:center; color:#5c4638;">${range.label}</b>
-                <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(1)">Sau →</button>
-                <input type="date" value="${finRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finRefDate=this.value;finance();}">
-              </div>
-            ` : '<b>Đang xem tất cả thời gian</b>'}
-          </div>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-            <select style="width:auto; min-width:190px; padding:8px 10px;" onchange="finCatFilter=this.value; finance()">
-              <option value="all" ${finCatFilter==='all'?'selected':''}>📂 Tất cả danh mục</option>
-              ${EXPENSE_CATEGORIES.map(c=>`<option value="${esc(c)}" ${finCatFilter===c?'selected':''}>${esc(c)}</option>`).join('')}
-            </select>
-            <input id="finSearchInp" style="flex:1; min-width:200px; padding:8px 10px;" placeholder="🔍 Tìm nội dung, người tạo, phương thức..." value="${esc(finSearchQ)}" oninput="finSearchQ=this.value; finance()">
-          </div>
-
-          ${table(
-            ['Ngày phát sinh','Loại','Danh mục','Nội dung chi tiết','Phương thức','Số tiền','Người tạo','Thao tác'],
-            filteredExpenses.map(x => {
-              const cat = x.category || (x.type === 'income' ? 'Thu khác' : 'Chi phí khác');
-              return `<tr>
-                <td class="small">${date(x.at)}</td>
-                <td><span class="tag" style="background:${x.type==='expense'?'#fceaea':'#e4f4e9'};color:${x.type==='expense'?'#c24c50':'#238267'};">${x.type==='expense'?'Chi phí':'Thu khác'}</span></td>
-                <td class="small"><b>${esc(cat)}</b></td>
-                <td>${esc(x.note)}</td>
-                <td class="small muted">${esc(x.method || 'Tiền mặt')}</td>
-                <td class="${x.type==='expense'?'bad':'good'}"><b>${x.type==='expense'?'-':'+'}${money(x.amount)}</b></td>
-                <td class="small">${esc(x.by)}</td>
-                <td><button class="danger" onclick="deleteExpense(${x.id})">Xóa</button></td>
-              </tr>`;
-            })
-          )}
-        </div>` : ''}
-      </div>
+    </div>
+    <div class="catalog-bottom-dock" role="tablist" aria-label="Danh mục Thu chi">
+      <button type="button" role="tab" aria-selected="${finTab==='debt'}" class="catalog-dock-btn ${finTab==='debt'?'active':''}" onclick="setFinTab('debt')">Thu công nợ</button>
+      <button type="button" role="tab" aria-selected="${finTab==='expense'}" class="catalog-dock-btn ${finTab==='expense'?'active':''}" onclick="setFinTab('expense')">Chi phí vận hành & Thu khác</button>
     </div>`;
 
   if (finFocusId) {
@@ -5506,8 +5927,8 @@ db.appointments.forEach(a=>{
   }
 });
 
-let weekOffset=0, calMonthOffset=0, calView='week', calDay=isoLocal(new Date()),
-    calFilterStaff='', calFilterStatus='', calFilterQ='', calWaitFilterQ='', editAppointment=null;
+let weekOffset=0, calMonthOffset=0, calView='month', calDay=isoLocal(new Date()),
+    calFilterStaff='', calFilterStatus='', calFilterQ='', calWaitFilterQ='', waitPanelCollapsed=false, editAppointment=null;
 
 const CAL_HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
 
@@ -5534,6 +5955,12 @@ function customerColor(customerId, customerName){
 
 function isoLocal(d){
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+}
+function toLocalDatetimeInput(dt){
+  const d = dt ? new Date(dt) : new Date();
+  if(isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 function monday(offset=0){
   const d=new Date(); d.setHours(12,0,0,0);
@@ -5763,6 +6190,20 @@ function calPinchMove(e){
 }
 function calPinchEnd(){ _calPinchDist = null; }
 
+function toggleWaitPanel(){
+  waitPanelCollapsed = !waitPanelCollapsed;
+  calendarPage();
+}
+function toggleCalendarTools(){
+  const panel=$('#calendarToolsPanel');
+  const button=panel?.querySelector('.customer-tools-toggle');
+  if(!panel || !button) return;
+  calendarToolsCollapsed=!calendarToolsCollapsed;
+  panel.classList.toggle('collapsed',calendarToolsCollapsed);
+  button.textContent=calendarToolsCollapsed?'›':'‹';
+  button.setAttribute('aria-label',`${calendarToolsCollapsed?'Mở':'Thu gọn'} công cụ lịch`);
+  button.title=`${calendarToolsCollapsed?'Mở':'Thu gọn'} công cụ lịch`;
+}
 function calendarPage(){
   cancelWaitPopover();
   const tabs=[['month','Tháng'],['week','Tuần'],['day','Ngày']];
@@ -5773,19 +6214,22 @@ function calendarPage(){
     const base=new Date(now.getFullYear(), now.getMonth()+calMonthOffset, 1);
     navLeft=`<button class="secondary" onclick="calMonthOffset--;calendarPage()">← Tháng trước</button>`;
     navTitle=`Tháng ${base.getMonth()+1}/${base.getFullYear()}`;
-    navRight=`<button class="secondary" onclick="calMonthOffset=0;calendarPage()">Tháng này</button> <button class="secondary" onclick="calMonthOffset++;calendarPage()">Tháng sau →</button>`;
+    navRight=`<button class="secondary" onclick="calMonthOffset++;calendarPage()">Tháng sau →</button>`;
   } else if(calView==='week'){
     const mon=monday(weekOffset), sun=calDate(mon,6);
     navLeft=`<button class="secondary" onclick="weekOffset--;calendarPage()">← Tuần trước</button>`;
     navTitle=`Tuần ${fmtDateVN(isoLocal(mon))} – ${fmtDateVN(sun)}`;
-    navRight=`<button class="secondary" onclick="weekOffset=0;calendarPage()">Tuần này</button> <button class="secondary" onclick="weekOffset++;calendarPage()">Tuần sau →</button>`;
+    navRight=`<button class="secondary" onclick="weekOffset++;calendarPage()">Tuần sau →</button>`;
   } else {
     const wd=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'][new Date(calDay+'T12:00:00').getDay()];
     navLeft=`<button class="secondary" onclick="calDayShift(-1)">← Ngày trước</button>`;
     navTitle=`${wd}, ${fmtDateVN(calDay)}`;
-    navRight=`<button class="secondary" onclick="calDay=isoLocal(new Date());calendarPage()">Hôm nay</button> <button class="secondary" onclick="calDayShift(1)">Ngày sau →</button>`;
+    navRight=`<button class="secondary" onclick="calDayShift(1)">Ngày sau →</button>`;
   }
 
+  const calendarToolsHtml=`<div id="calendarToolsPanel" class="calendar-tools-panel">
+    <div class="calendar-tools-row"><div>${navLeft}</div><div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="calView='${k}';calendarPage()">${l}</button>`).join('')}</div><div>${navRight}</div></div>
+  </div>`;
   const staffOpts = calStaffOptions().map(n=>`<option value="${esc(n)}" ${calFilterStaff===n?'selected':''}>${esc(n)}</option>`).join('');
   const filters=`<div class="calfilters">
     <select onchange="calFilterStaff=this.value;calendarPage()"><option value="">Tất cả người phụ trách</option>${staffOpts}</select>
@@ -5795,7 +6239,7 @@ function calendarPage(){
       <option value="done" ${calFilterStatus==='done'?'selected':''}>Hoàn thành (Xanh lá)</option>
       <option value="cancel" ${calFilterStatus==='cancel'?'selected':''}>Đã hủy</option>
     </select>
-    <input id="calFilterQInput" placeholder="🔍 Tìm tên khách / dịch vụ / BS..." value="${esc(calFilterQ)}" oninput="calFilterQ=this.value;calendarPage()">
+    <input id="calFilterQInput" placeholder="Tìm tên khách / dịch vụ / BS" value="${esc(calFilterQ)}" oninput="calFilterQ=this.value;calendarPage()">
     <button onclick="calNew('${calView==='day'?calDay:isoLocal(new Date())}','08:00')">+ Thêm lịch hẹn</button>
     <button type="button" class="secondary" onclick="calQuickBookingModal('${calView==='day'?calDay:isoLocal(new Date())}')">Đặt hẹn</button>
   </div>`;
@@ -5824,39 +6268,33 @@ function calendarPage(){
   const calFocusId = (document.activeElement && (document.activeElement.id === 'calFilterQInput' || document.activeElement.id === 'calWaitSearch')) ? document.activeElement.id : null;
   const calCurPos = calFocusId ? document.activeElement.selectionStart : null;
   $('#content').innerHTML=`
-  <div class="cal-layout">
+  <div class="cal-layout ${waitPanelCollapsed?'wait-collapsed':''}">
     <div class="box">
-      <div class="calhead">
-        <div>
-          <h2 style="margin:0;">Lịch hẹn Spa</h2>
-          <div class="muted small" style="margin-top:3px;">Bấm <b>+</b> ở từng ô để thêm nhanh · Kéo thả thẻ để đổi ngày/giờ · Màu xanh lá là buổi đã hoàn thành.</div>
-        </div>
-        <div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="calView='${k}';calendarPage()">${l}</button>`).join('')}</div>
-      </div>
-
-      <div class="calnav">
-        <div>${navLeft}</div>
-        <div class="calnav-title">${navTitle}</div>
-        <div>${navRight}</div>
-      </div>
+      ${window.innerWidth<=1050?calendarToolsHtml:""}
+      <div class="calnav" style="justify-content:center;"><div class="calnav-title">${navTitle}</div></div>
 
       ${filters}
       ${body}
     </div>
 
-    <aside class="wait-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-        <h3 style="margin:0;">Chờ sắp lịch (${waitList.length})</h3>
-        <button type="button" class="secondary" style="padding:4px 9px;font-size:12px;" onclick="calAddWaitPkgModal()">+ Thêm gói</button>
+    <aside class="wait-panel ${waitPanelCollapsed?'collapsed':''}">
+      <div class="wait-panel-head">
+        <button type="button" class="wait-toggle-btn" onclick="toggleWaitPanel()" title="${waitPanelCollapsed?'Mở rộng danh sách chờ':'Thu gọn danh sách chờ'}" aria-label="${waitPanelCollapsed?'Mở rộng danh sách chờ':'Thu gọn danh sách chờ'}">${waitPanelCollapsed?'‹':'›'}</button>
+        <h3 class="wait-panel-title" style="margin:0;text-align:center;">Chờ sắp lịch (${waitList.length})</h3>
+        <button type="button" class="secondary wait-panel-add" style="padding:4px 9px;font-size:12px;" onclick="calAddWaitPkgModal()">+ Thêm gói</button>
       </div>
-      <div style="margin:0 0 10px;">
-        <input id="calWaitSearch" placeholder="🔍 Tìm tên hoặc SĐT khách..." value="${esc(calWaitFilterQ)}" oninput="calWaitFilterQ=this.value; calendarPage()">
-      </div>
-      <div style="max-height:68vh;overflow-y:auto;padding-right:2px;">
-        ${waitHtml}
+      <div class="wait-collapsed-badge" onclick="toggleWaitPanel()">Chờ sắp lịch (${waitList.length})</div>
+      <div class="wait-panel-body">
+        <div style="margin:0 0 10px;">
+          <input id="calWaitSearch" placeholder="Tìm tên hoặc SĐT khách" value="${esc(calWaitFilterQ)}" oninput="calWaitFilterQ=this.value; calendarPage()">
+        </div>
+        <div style="max-height:68vh;overflow-y:auto;padding-right:2px;">
+          ${waitHtml}
+        </div>
       </div>
     </aside>
   </div>`;
+  {const host=$('#calendarHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',calendarToolsHtml);}}
   if (calFocusId) {
     const inp = $('#' + calFocusId);
     if (inp) { inp.focus(); if (calCurPos !== null) inp.setSelectionRange(calCurPos, calCurPos); }
@@ -6003,6 +6441,7 @@ function calNew(date, time, preset){
 }
 
 function calQuickBookingModal(defaultDate){
+
   const staffOpts = calStaffOptions().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   modal('Đặt hẹn', `
     <div class="formgrid">
@@ -6295,9 +6734,9 @@ function calModal(a){
     </div>
     <input type="hidden" id="calPackageId" value="${a.packageId||''}">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-      <button type="button" class="secondary" onclick="calPlan()">⚡ Tạo nhiều buổi tự động</button>
+      <button type="button" class="secondary" onclick="calPlan()">Tạo nhiều buổi tự động</button>
       ${editAppointment?`<button type="button" class="secondary" onclick="calFollowUpModal(${editAppointment})">Tái khám</button>`:''}
-      ${editAppointment && (a.status!=='done' || user.role==='owner' || user.username==='admin') ? `<button type="button" class="danger" onclick="calRemove()">🗑 Xóa lịch</button>` : (editAppointment && a.status==='done' ? `<span class="muted small" style="align-self:center;">🔒 Buổi đã hoàn thành: chỉ Chủ Spa / Admin mới được xóa</span>` : '')}
+      ${editAppointment && (a.status!=='done' || user.role==='owner' || user.username==='admin') ? `<button type="button" class="danger" onclick="calRemove()">Xóa lịch</button>` : (editAppointment && a.status==='done' ? `<span class="muted small" style="align-self:center;">🔒 Buổi đã hoàn thành: chỉ Chủ Spa / Admin mới được xóa</span>` : '')}
     </div>
   `, editAppointment?'Lưu thay đổi':'Lưu lịch hẹn');
 
@@ -6782,7 +7221,7 @@ function payrollPage(){
         </td>
         <td><b id="payrollRowTotal_${st.id}" style="color:var(--primary);font-size:14px;">${money(total)}</b></td>
         <td style="white-space:nowrap;">
-          <button class="secondary" onclick="viewStaffCommissionDetail(${st.id})">👁 Chi tiết buổi</button>
+          <button class="secondary" onclick="viewStaffCommissionDetail(${st.id})">Chi tiết buổi</button>
         </td>
       </tr>`;
     });
@@ -6853,7 +7292,7 @@ function manualsPage() {
 function viewManual(id) {
   const m = (db.manuals || []).find(x => x.id === id);
   if (!m) return;
-  modal(`📖 ${esc(m.title)}`, `
+  modal(`${esc(m.title)}`, `
     <div style="max-height:65vh; overflow-y:auto; background:#fbf9f6; padding:15px; border-radius:10px; border:1px solid #ebd9c8; white-space:pre-wrap; font-size:13px; line-height:1.7;">${esc(m.content)}</div>
   `, 'Đóng');
   $('#modalForm').onsubmit = (e) => { e.preventDefault(); closeModal(); };
@@ -7077,11 +7516,11 @@ function aiConsultantPage() {
     : aiForm.budgetLabel;
 
   $('#content').innerHTML = `
-    <div class="two" style="margin-top:0; grid-template-columns: 1.1fr 1.3fr;">
+    <div class="two split-scroll-two" style="margin-top:0; grid-template-columns: 1.1fr 1.3fr;">
       <!-- Khung nhập liệu tư vấn -->
       <div class="box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h2>✨ Trợ lý Tư vấn Da & Lên Combo</h2>
+          <h2>Trợ lý Tư vấn Da & Lên Combo</h2>
           <span class="tag" style="background:#e8f4fc; color:#1877f2;">Gemini AI</span>
         </div>
         <div style="background:#faf5ee; border:1px solid #ebd9c8; border-radius:9px; padding:9px 12px; margin-bottom:14px; font-size:12.5px; line-height:1.5;">
@@ -7162,14 +7601,14 @@ function aiConsultantPage() {
 
         <div style="margin-top:16px; display:flex; gap:10px;">
           <button id="aiBtnSubmit" style="flex:1; padding:12px; font-size:15px; background:linear-gradient(135deg, #ae825f, #7f583a);" onclick="generateAiCombo()">
-            ✨ Phân tích & Lên Combo AI
+            Phân tích & Lên Combo
           </button>
         </div>
 
         <!-- Cấu hình API Key -->
         <div style="margin-top:20px; padding:12px; border-radius:10px; background:#f5efe8; border:1px solid #e2d3c2;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <b style="font-size:12px; color:#6b4a30;">🔑 Cấu hình Google Gemini API Key</b>
+            <b style="font-size:12px; color:#6b4a30;">Cấu hình Google Gemini API Key</b>
             <span class="small" style="color:${currentKey?'var(--green)':'var(--muted)'}; font-weight:600;">${currentKey?'● Đã nhập Key máy này':'○ Chưa nhập (đang dùng AI nội bộ)'}</span>
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
@@ -7183,19 +7622,19 @@ function aiConsultantPage() {
       <!-- Khung hiển thị kết quả tư vấn -->
       <div class="box" style="display:flex; flex-direction:column;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-          <h2 style="margin:0;">📋 Kết quả Tư vấn & Routine</h2>
+          <h2 style="margin:0;">Kết quả Tư vấn & Routine</h2>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <div id="aiActionBtns" style="display:none; gap:6px; flex-wrap:wrap;">
-              <button class="secondary" style="padding:6px 10px; font-size:12px;" onclick="copyAiResult()">📋 Sao chép tư vấn</button>
-              <button style="padding:6px 10px; font-size:12px; background:var(--green);" onclick="applyAiComboToCart()">🛒 Chuyển vào Hóa đơn</button>
+              <button class="secondary" style="padding:6px 10px; font-size:12px;" onclick="copyAiResult()">Sao chép tư vấn</button>
+              <button style="padding:6px 10px; font-size:12px; background:var(--green);" onclick="applyAiComboToCart()">Chuyển vào Hóa đơn</button>
             </div>
-            <button class="danger" style="padding:6px 12px; font-size:12px;" onclick="resetAiConsultant()" title="Xóa sạch kết quả và thông tin đã nhập">🔄 Reset</button>
+            <button class="danger" style="padding:6px 12px; font-size:12px;" onclick="resetAiConsultant()" title="Xóa sạch kết quả và thông tin đã nhập">Đặt lại</button>
           </div>
         </div>
 
         <div id="aiResultArea" style="flex:1; min-height:400px; background:#fffbf7; border:1px solid #ebd9c8; border-radius:12px; padding:18px; line-height:1.6; overflow-y:auto; font-size:13.5px;">
           <div class="empty" style="padding:60px 20px;">
-            <span style="font-size:42px; display:block; margin-bottom:12px;">🧴✨</span>
+            <span style="font-size:42px; display:block; margin-bottom:12px;">✦</span>
             <b>Chưa có đề xuất nào</b>
             <p class="muted" style="margin-top:6px;">Điền thông tin độ tuổi, loại da và ngân sách của khách ở bên trái, sau đó bấm <b>"Phân tích & Lên Combo AI"</b> để nhận phác đồ gợi ý.</p>
           </div>
@@ -7382,7 +7821,7 @@ async function generateAiCombo() {
   btn.innerHTML = '⏳ AI đang phân tích dữ liệu kho & lên phác đồ...';
   resultArea.innerHTML = `
     <div style="text-align:center; padding:60px 20px; color:#916545;">
-      <div style="font-size:32px; animation:spin 2s linear infinite; display:inline-block;">✨</div>
+      <div style="font-size:32px;  display:inline-block;">✨</div>
       <p style="margin-top:12px; font-weight:600;">Đang đối chiếu tình trạng da với kho mỹ phẩm Ly MD Beauty...</p>
       <p class="muted small">Vui lòng đợi vài giây...</p>
     </div>
@@ -7498,7 +7937,7 @@ Trình bày bằng tiếng Việt chuyên nghiệp, tận tâm, chuẩn ngôn ph
       aiLastResult = { customer: custName, age, skinType, engineName: 'Gemini Cloud AI', text: rawText, items: parsedCombos[0] ? parsedCombos[0].items : [], combos: parsedCombos, activeIdx: 0 };
       renderAiResult(custName, age, skinType, rawText, 'Gemini Cloud AI', parsedCombos);
       btn.disabled = false;
-      btn.innerHTML = '✨ Phân tích & Lên Combo AI';
+      btn.innerHTML = 'Phân tích & Lên Combo';
       return;
     }
   }
@@ -7511,7 +7950,7 @@ Trình bày bằng tiếng Việt chuyên nghiệp, tận tâm, chuẩn ngôn ph
   renderAiResult(custName, age, skinType, expert.text, 'Smart Spa AI Engine (Tức thì • Miễn phí)', expert.combos);
 
   btn.disabled = false;
-  btn.innerHTML = '✨ Phân tích & Lên Combo AI';
+  btn.innerHTML = 'Phân tích & Lên Combo';
 }
 
 function renderComboCards(combos) {
@@ -7520,7 +7959,7 @@ function renderComboCards(combos) {
     <div style="border:1px solid #ebd9c8; border-radius:10px; padding:12px 14px; background:#fff; margin-bottom:12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
         <b style="color:#6b4a30;">${esc(c.name)}</b>
-        <button class="secondary" style="font-size:12px; padding:5px 10px;" onclick="applyAiComboToCart(${ci})">🛒 Dùng combo này</button>
+        <button class="secondary" style="font-size:12px; padding:5px 10px;" onclick="applyAiComboToCart(${ci})">Dùng combo này</button>
       </div>
       ${c.items.map(it => `
         <label style="display:flex; align-items:center; gap:10px; padding:7px 0; border-top:0.5px solid #f0e8e0; cursor:pointer; font-weight:400;">
