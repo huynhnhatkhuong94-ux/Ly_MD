@@ -266,6 +266,16 @@ table{border-collapse:collapse;width:100%;min-width:640px;background:transparent
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
 th{color:var(--ink-2);font-weight:600;font-size:12.5px;background:var(--surface-2)}
 .tablewrap th{position:sticky;top:0;z-index:2}
+.vn-date-wrap{position:relative;display:inline-flex;align-items:center;width:100%}
+.vn-date-wrap.compact{width:146px}
+.vn-date-wrap input.vn-date-txt{width:100%;padding-right:32px;font-variant-numeric:tabular-nums}
+.vn-date-cal-btn{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:var(--muted);cursor:pointer;overflow:hidden}
+.vn-date-cal-btn:hover{background:var(--surface-2);color:var(--ink)}
+.vn-date-cal-btn input[type="date"]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;border:0;margin:0}
+.vn-time-wrap{display:inline-flex;align-items:center;gap:4px}
+.vn-time-wrap select{width:auto;min-width:56px;padding:8px 6px;text-align:center;font-variant-numeric:tabular-nums}
+.vn-dt-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vn-dt-wrap .vn-date-wrap{flex:1 1 138px;min-width:132px}
 table.debt-table{table-layout:fixed;min-width:1020px}
 table.debt-table td{vertical-align:top}
 table.debt-table th:nth-child(1),table.debt-table td:nth-child(1){width:96px;white-space:nowrap}
@@ -1166,7 +1176,7 @@ function onMoneyInput(el){
 const $=s=>document.querySelector(s),
       money=n=>Number(n||0).toLocaleString('vi-VN')+' đ',
       esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
-      date=x=>new Date(x).toLocaleString('vi-VN'),
+      date=x=>{if(!x)return '—';const d=new Date(x);if(isNaN(d.getTime()))return String(x);const p=n=>String(n).padStart(2,'0');return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;},
       today=()=>new Date().toISOString(),
       save=()=>{ localStorage.setItem(KEY,JSON.stringify(db)); if(!_sbApplyingRemote) sbSchedulePush(); },
       id=()=>++db.nextId,
@@ -1734,7 +1744,7 @@ function dashboard(){
         const d=new Date(p.at); if(d.getFullYear()===Number(dashYear) && (d.getMonth()+1)===m) cash += Number(p.amount||0);
       }));
       const exp = (db.expenses||[]).filter(x => { const d=new Date(x.at); return x.type==='expense' && d.getFullYear()===Number(dashYear) && (d.getMonth()+1)===m; }).reduce((sm,x)=>sm+Number(x.amount||0), 0);
-      buckets.push({ label:'T'+m, fullLabel:`Tháng ${m}/${dashYear}`, rev, cash, exp, showLabel:true });
+      buckets.push({ label:'T'+m, fullLabel:`Tháng ${String(m).padStart(2,'0')}/${dashYear}`, rev, cash, exp, showLabel:true });
     }
   } else {
     const daysInMonth = new Date(Number(dashYear), Number(dashMonth), 0).getDate();
@@ -1814,7 +1824,7 @@ function dashboard(){
   const lowProducts = db.products.filter(x => x.stock <= x.min);
   const waitPkgs = unscheduledPackages();
 
-  const periodLabel = dashMonth === 'all' ? `Cả năm ${dashYear}` : `Tháng ${dashMonth}/${dashYear}`;
+  const periodLabel = dashMonth === 'all' ? `Cả năm ${dashYear}` : `Tháng ${String(dashMonth).padStart(2,'0')}/${dashYear}`;
   const dashboardTools=dashboardToolsMarkup(years);
 
   const isStaffDash = user && user.role === 'staff';
@@ -3372,7 +3382,7 @@ function renderPkgProgressCard(pkg, custId, opts = {}){
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#c24c50;">↩️ <b>Buổi ${sNum}/${total}:</b> Đã hoàn tiền</div>`;
     } else if (matched) {
       sessionRows += `<div style="font-size:12px; padding:3px 0; color:#5c4638; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
-        <span>📅 <b>Buổi ${sNum}/${total}:</b> Đã đặt lịch ${fmtDateVN(matched.date)} lúc ${fmtTimeVN(matched.time)}${matched.staff ? ' · ' + esc(matched.staff) : ''}</span>
+        <span>📅 <b>Buổi ${sNum}/${total}:</b> Đã đặt lịch ${fmtTimeVN(matched.time)} ${fmtDateVN(matched.date)}${matched.staff ? ' · ' + esc(matched.staff) : ''}</span>
         ${noteBadge}
       </div>`;
     } else {
@@ -3524,7 +3534,7 @@ function editCustomer(i){
                 const doneStr = a.doneAt ? date(a.doneAt) : fmtDateVN(a.date);
                 return `<div style="font-size:12px; padding:3px 0; color:#1b5e4a;">✅ <b>${esc(calServiceName(a))}</b> (Buổi ${a.session||1}/${a.total||1}) — Hoàn thành ngày <b>${doneStr}</b>${a.staff ? ' · '+esc(a.staff) : ''}</div>`;
               }
-              return `<div style="font-size:12px; padding:3px 0; color:#5c4638;">📅 <b>${esc(calServiceName(a))}</b> (Buổi ${a.session||1}/${a.total||1}) — Hẹn ${fmtDateVN(a.date)} lúc ${fmtTimeVN(a.time)}${a.staff ? ' · '+esc(a.staff) : ''}</div>`;
+              return `<div style="font-size:12px; padding:3px 0; color:#5c4638;">📅 <b>${esc(calServiceName(a))}</b> (Buổi ${a.session||1}/${a.total||1}) — Hẹn ${fmtTimeVN(a.time)} ${fmtDateVN(a.date)}${a.staff ? ' · '+esc(a.staff) : ''}</div>`;
             }).join('')}
           </div>` : ''}
       </div>
@@ -4169,7 +4179,7 @@ function sales(){
           ${user && ['owner','manager'].includes(user.role) ? `
             <div class="field" style="margin-top:10px;">
               <label style="color:var(--gold-ink);font-weight:700;">Ngày xuất hóa đơn (Chủ Spa / Quản lý)</label>
-              <input id="saleAtInput" type="datetime-local" value="${toLocalDatetimeInput(new Date())}" style="border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;">
+              ${vnDatetimeInput({id:'saleAtInput', value:toLocalDatetimeInput(new Date()), style:'border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;'})}
             </div>` : ''}
           <div id="salePrepaidBox" style="display:none;margin-top:8px;padding:8px 10px;background:#eef8f3;border:1px solid #bfe3d1;border-radius:9px;">
             <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;cursor:pointer;margin:0;">
@@ -4515,7 +4525,7 @@ function editSaleDateModal(sid){
     <div class="field"><label>Khách hàng / Tổng đơn</label><input value="${esc(s.customer)} · ${money(s.total)}" disabled></div>
     <div class="field">
       <label style="color:var(--gold-ink);font-weight:700;">Ngày xuất hóa đơn mới</label>
-      <input name="saleAt" type="datetime-local" value="${toLocalDatetimeInput(s.at)}" style="border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;" required>
+      ${vnDatetimeInput({name:'saleAt', value:toLocalDatetimeInput(s.at), required:true, style:'border:1.5px solid var(--gold);background:#fffcf8;font-weight:600;'})}
     </div>`, 'Lưu ngày mới');
   submitModal(t => {
     const raw = (t.saleAt?.value || '').trim();
@@ -5599,7 +5609,7 @@ function finDebtPeriodRange(){
   const y = d.getFullYear(), m = d.getMonth();
   const s = isoLocal(new Date(y, m, 1));
   const e = isoLocal(new Date(y, m + 1, 0));
-  return { start: s, end: e, label: `Tháng ${m+1}/${y}` };
+  return { start: s, end: e, label: `Tháng ${String(m+1).padStart(2,'0')}/${y}` };
 }
 
 function finShiftPeriod(delta){
@@ -5629,7 +5639,7 @@ function finPeriodRange(){
   const y = d.getFullYear(), m = d.getMonth();
   const s = isoLocal(new Date(y, m, 1));
   const e = isoLocal(new Date(y, m + 1, 0));
-  return { start: s, end: e, label: `Tháng ${m+1}/${y}` };
+  return { start: s, end: e, label: `Tháng ${String(m+1).padStart(2,'0')}/${y}` };
 }
 
 function deleteExpense(eid){
@@ -5711,7 +5721,7 @@ function finance(){
             <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(-1)">← Trước</button>
             <b style="min-width:165px; text-align:center; color:#5c4638;">${debtRange.label}</b>
             <button type="button" class="secondary" style="padding:6px 10px;" onclick="finDebtShiftPeriod(1)">Sau →</button>
-            <input type="date" value="${finDebtRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finDebtRefDate=this.value;finance();}">
+            ${vnDateInput({value:finDebtRefDate, compact:true, style:'padding:6px 30px 6px 8px;font-size:12.5px;', onchange:'if(this.value){finDebtRefDate=this.value;finance();}'})}
           </div>
         ` : '<b>Đang xem tất cả thời gian</b>'}
       </div>
@@ -5784,7 +5794,7 @@ function finance(){
             <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(-1)">← Trước</button>
             <b style="min-width:165px; text-align:center; color:#5c4638;">${range.label}</b>
             <button type="button" class="secondary" style="padding:6px 10px;" onclick="finShiftPeriod(1)">Sau →</button>
-            <input type="date" value="${finRefDate}" style="width:auto;padding:6px 8px;font-size:12.5px;" onchange="if(this.value){finRefDate=this.value;finance();}">
+            ${vnDateInput({value:finRefDate, compact:true, style:'padding:6px 30px 6px 8px;font-size:12.5px;', onchange:'if(this.value){finRefDate=this.value;finance();}'})}
           </div>
         ` : '<b>Đang xem tất cả thời gian</b>'}
       </div>
@@ -5843,7 +5853,7 @@ function expenseModal(){
         </select>
       </div>
       <div class="field"><label>Danh mục</label><select name="category">${catOpts}</select></div>
-      <div class="field"><label>Ngày phát sinh</label><input name="atDate" type="date" value="${isoLocal(new Date())}" required></div>
+      <div class="field"><label>Ngày phát sinh</label>${vnDateInput({name:'atDate', value:isoLocal(new Date()), required:true})}</div>
       <div class="field"><label>Phương thức</label>
         <select name="method"><option value="Tiền mặt">Tiền mặt</option><option value="Chuyển khoản">Chuyển khoản</option><option value="Quẹt thẻ">Quẹt thẻ</option></select>
       </div>
@@ -5972,12 +5982,142 @@ function calDate(d,n){
 }
 function fmtDateVN(iso){
   if(!iso) return '';
-  const [y,m,d]=iso.split('-');
-  return `${d}/${m}/${y}`;
+  const s = String(iso).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return `${m[3]}/${m[2]}/${m[1]}`;
+  const d = new Date(s);
+  if(!isNaN(d.getTime())){
+    const p = n => String(n).padStart(2,'0');
+    return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;
+  }
+  return s;
 }
 function fmtTimeVN(t){
-  if(!t) return '08h00';
-  return t.replace(':','h');
+  if(!t) return '08:00';
+  const m = String(t).trim().match(/^(\d{1,2}):(\d{2})/);
+  if(m) return `${String(m[1]).padStart(2,'0')}:${m[2]}`;
+  return String(t).replace('h', ':');
+}
+function _vnParseDateText(str){
+  const s = String(str||'').trim();
+  if(!s) return '';
+  let d, m, y;
+  const match = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
+  if(match){ d=Number(match[1]); m=Number(match[2]); y=Number(match[3]); }
+  else if(/^\d{8}$/.test(s)){ d=Number(s.slice(0,2)); m=Number(s.slice(2,4)); y=Number(s.slice(4,8)); }
+  else return null;
+  if(m<1||m>12||d<1||d>31||y<1900||y>2100) return null;
+  const dt = new Date(y, m-1, d);
+  if(dt.getFullYear()!==y || dt.getMonth()!==m-1 || dt.getDate()!==d) return null;
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function vnSyncDateFromText(txtEl, commit){
+  const wrap = txtEl.closest('.vn-date-wrap');
+  const hidden = wrap.querySelector('input[type="hidden"]');
+  const picker = wrap.querySelector('input[type="date"]');
+  const raw = txtEl.value.trim();
+  if(!raw){
+    hidden.value = '';
+    if(picker) picker.value = '';
+    if(commit) hidden.dispatchEvent(new Event('change', {bubbles:true}));
+    return;
+  }
+  const iso = _vnParseDateText(raw);
+  if(iso){
+    hidden.value = iso;
+    if(picker) picker.value = iso;
+    if(commit){
+      txtEl.value = fmtDateVN(iso);
+      hidden.dispatchEvent(new Event('change', {bubbles:true}));
+    }
+  } else if(commit){
+    txtEl.value = hidden.value ? fmtDateVN(hidden.value) : '';
+  }
+  const dtWrap = wrap.closest('.vn-dt-wrap');
+  if(dtWrap) vnSyncDatetime(dtWrap);
+}
+function vnSyncDateFromPicker(pickerEl){
+  const wrap = pickerEl.closest('.vn-date-wrap');
+  const hidden = wrap.querySelector('input[type="hidden"]');
+  const txtEl = wrap.querySelector('.vn-date-txt');
+  const iso = pickerEl.value || '';
+  hidden.value = iso;
+  if(txtEl) txtEl.value = iso ? fmtDateVN(iso) : '';
+  const dtWrap = wrap.closest('.vn-dt-wrap');
+  if(dtWrap) vnSyncDatetime(dtWrap);
+  hidden.dispatchEvent(new Event('change', {bubbles:true}));
+}
+function vnSetDateVal(idOrEl, isoVal){
+  const hidden = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+  if(!hidden) return;
+  hidden.value = isoVal || '';
+  const wrap = hidden.closest('.vn-date-wrap');
+  if(wrap){
+    const txtEl = wrap.querySelector('.vn-date-txt');
+    const picker = wrap.querySelector('input[type="date"]');
+    if(txtEl) txtEl.value = isoVal ? fmtDateVN(isoVal) : '';
+    if(picker) picker.value = isoVal || '';
+  }
+}
+function vnSyncTimeFromSelects(selEl){
+  const wrap = selEl.closest('.vn-time-wrap');
+  const hidden = wrap.querySelector('input[type="hidden"]');
+  const hh = wrap.querySelector('.vn-t-hh').value;
+  const mm = wrap.querySelector('.vn-t-mm').value;
+  if(hidden) hidden.value = `${hh}:${mm}`;
+  const dtWrap = wrap.closest('.vn-dt-wrap');
+  if(dtWrap) vnSyncDatetime(dtWrap);
+  if(hidden) hidden.dispatchEvent(new Event('change', {bubbles:true}));
+}
+function vnSyncDatetime(dtWrap){
+  const mainHidden = dtWrap.querySelector(':scope > input[type="hidden"]');
+  const dHidden = dtWrap.querySelector('.vn-date-wrap input[type="hidden"]');
+  const hh = dtWrap.querySelector('.vn-t-hh')?.value || '00';
+  const mm = dtWrap.querySelector('.vn-t-mm')?.value || '00';
+  if(mainHidden){
+    mainHidden.value = (dHidden && dHidden.value) ? `${dHidden.value}T${hh}:${mm}` : '';
+  }
+}
+function vnDateInput({id='', name='', value='', required=false, compact=false, onchange='', style=''}){
+  const iso = value ? String(value).slice(0,10) : '';
+  const disp = iso ? fmtDateVN(iso) : '';
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const nameAttr = name ? ` name="${esc(name)}"` : '';
+  const ocAttr = onchange ? ` onchange="${onchange.replace(/"/g,'&quot;')}"` : '';
+  const reqAttr = required ? ' required' : '';
+  const stAttr = style ? ` style="${esc(style)}"` : '';
+  const calSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  return `<span class="vn-date-wrap${compact?' compact':''}">`
+    + `<input type="hidden"${idAttr}${nameAttr} value="${esc(iso)}"${ocAttr}>`
+    + `<input type="text" class="vn-date-txt" value="${esc(disp)}" placeholder="DD/MM/YYYY" maxlength="10" inputmode="numeric"${reqAttr}${stAttr} oninput="vnSyncDateFromText(this,false)" onblur="vnSyncDateFromText(this,true)">`
+    + `<span class="vn-date-cal-btn" title="Chọn từ lịch">${calSvg}<input type="date" tabindex="-1" value="${esc(iso)}" onchange="vnSyncDateFromPicker(this)"></span>`
+    + `</span>`;
+}
+function vnTimeInput({id='', name='', value='08:00', style=''}){
+  const norm = fmtTimeVN(value || '08:00');
+  const [ch, cm] = norm.split(':');
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const nameAttr = name ? ` name="${esc(name)}"` : '';
+  const stAttr = style ? ` style="${esc(style)}"` : '';
+  const hrs = Array.from({length:24},(_,i)=>String(i).padStart(2,'0')).map(h=>`<option value="${h}"${h===ch?' selected':''}>${h}</option>`).join('');
+  const mins = Array.from({length:60},(_,i)=>String(i).padStart(2,'0')).map(m=>`<option value="${m}"${m===cm?' selected':''}>${m}</option>`).join('');
+  return `<span class="vn-time-wrap">`
+    + (id || name ? `<input type="hidden"${idAttr}${nameAttr} value="${esc(norm)}">` : '')
+    + `<select class="vn-t-hh"${stAttr} onchange="vnSyncTimeFromSelects(this)" aria-label="Giờ (24h)">${hrs}</select>`
+    + `<b>:</b>`
+    + `<select class="vn-t-mm"${stAttr} onchange="vnSyncTimeFromSelects(this)" aria-label="Phút">${mins}</select>`
+    + `</span>`;
+}
+function vnDatetimeInput({id='', name='', value='', required=false, style=''}){
+  const valStr = value || toLocalDatetimeInput(new Date());
+  const [dPart, tPart] = valStr.includes('T') ? valStr.split('T') : [valStr.slice(0,10), '08:00'];
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const nameAttr = name ? ` name="${esc(name)}"` : '';
+  return `<div class="vn-dt-wrap">`
+    + `<input type="hidden"${idAttr}${nameAttr} value="${esc(dPart + 'T' + fmtTimeVN(tPart))}">`
+    + vnDateInput({value:dPart, required, style})
+    + vnTimeInput({value:tPart, style})
+    + `</div>`;
 }
 function calHourBucket(t){
   const h = Number(String(t||'08:00').split(':')[0]);
@@ -6213,7 +6353,7 @@ function calendarPage(){
     const now=new Date(); now.setHours(12,0,0,0);
     const base=new Date(now.getFullYear(), now.getMonth()+calMonthOffset, 1);
     navLeft=`<button class="secondary" onclick="calMonthOffset--;calendarPage()">← Tháng trước</button>`;
-    navTitle=`Tháng ${base.getMonth()+1}/${base.getFullYear()}`;
+    navTitle=`Tháng ${String(base.getMonth()+1).padStart(2,'0')}/${base.getFullYear()}`;
     navRight=`<button class="secondary" onclick="calMonthOffset++;calendarPage()">Tháng sau →</button>`;
   } else if(calView==='week'){
     const mon=monday(weekOffset), sun=calDate(mon,6);
@@ -6319,7 +6459,7 @@ function calMonthView(){
 
   for(let i=0;i<startOffset;i++){
     const prevDate=new Date(y,m,i-startOffset+1);
-    cells+=`<div class="calmday off"><div class="calmday-top"><span class="dnum">${prevDate.getDate()}/${prevDate.getMonth()+1}</span></div></div>`;
+    cells+=`<div class="calmday off"><div class="calmday-top"><span class="dnum">${String(prevDate.getDate()).padStart(2,'0')}/${String(prevDate.getMonth()+1).padStart(2,'0')}</span></div></div>`;
   }
   for(let d=1;d<=daysIn;d++){
     const dt=isoLocal(new Date(y,m,d));
@@ -6333,7 +6473,7 @@ function calMonthView(){
       ondrop="calDrop(event,'${dt}',null)"
       onclick="calPickDay('${dt}')">
       <div class="calmday-top">
-        <span class="dnum">${d}/${m+1}${items.length?` <span class="muted small">(${items.length})</span>`:''}</span>
+        <span class="dnum">${String(d).padStart(2,'0')}/${String(m+1).padStart(2,'0')}${items.length?` <span class="muted small">(${items.length})</span>`:''}</span>
         <button type="button" class="cal-add-btn" onclick="event.stopPropagation();calNew('${dt}','08:00')" title="Thêm lịch ngày ${fmtDateVN(dt)}">+</button>
       </div>
       ${cards}
@@ -6455,11 +6595,11 @@ function calQuickBookingModal(defaultDate){
       </div>
       <div class="field">
         <label>Ngày đặt hẹn <span style="color:var(--red);">*</span></label>
-        <input name="bkDate" type="date" value="${esc(defaultDate || isoLocal(new Date()))}" required>
+        ${vnDateInput({name:'bkDate', value:defaultDate || isoLocal(new Date()), required:true})}
       </div>
       <div class="field">
         <label>Giờ đặt hẹn <span style="color:var(--red);">*</span></label>
-        <input name="bkTime" type="time" value="09:00" required>
+        ${vnTimeInput({name:'bkTime', value:'09:00'})}
       </div>
       <div class="field full">
         <label>Người phụ trách</label>
@@ -6578,7 +6718,7 @@ function calFollowUpModal(aid){
       </div>
       <div class="field">
         <label>Giờ hẹn</label>
-        <input name="followUpTime" type="time" value="${esc(a.time || '09:00')}" required>
+        ${vnTimeInput({name:'followUpTime', value:a.time || '09:00'})}
       </div>
     </div>
     <div id="followUpPreview" class="small" style="margin-top:6px;"><span class="muted">Nhập số + đơn vị (VD: 10 ngày, 2 tuần, 3 tháng, 1 năm)</span></div>
@@ -6660,7 +6800,7 @@ function calAddWaitPkgModal(){
     <div class="formgrid">
       <div class="field full"><label>Khách hàng</label><input id="wpCust" list="wpCustList" placeholder="Chọn hoặc gõ tên khách..." required><datalist id="wpCustList">${cList}</datalist></div>
       <div class="field full"><label>Liệu trình / Dịch vụ đã mua</label><input id="wpItem" list="wpItemList" placeholder="Chọn hoặc nhập tên liệu trình..." oninput="const t=db.treatments.find(x=>x.name===this.value);if(t&&t.sessions)$('#wpSessions').value=t.sessions;" required><datalist id="wpItemList">${dlOpts}</datalist></div>
-      <div class="field"><label>Ngày mua gói</label><input id="wpDate" type="date" value="${isoLocal(new Date())}" required></div>
+      <div class="field"><label>Ngày mua gói</label>${vnDateInput({id:'wpDate', value:isoLocal(new Date()), required:true})}</div>
       <div class="field"><label>Tổng số buổi</label><input id="wpSessions" type="number" min="1" value="4" required></div>
     </div>
   `,'Thêm vào danh sách chờ');
@@ -6709,8 +6849,8 @@ function calModal(a){
         <input id="calServiceName" list="calItemList" placeholder="Chọn hoặc nhập tên liệu trình / dịch vụ..." value="${esc(sName)}" required>
         <datalist id="calItemList">${itemDatalist}</datalist>
       </div>
-      <div class="field"><label>Ngày hẹn</label><input id="calWhen" type="date" value="${a.date||isoLocal(new Date())}" required></div>
-      <div class="field"><label>Giờ hẹn</label><input id="calTime" type="time" value="${a.time||'08:00'}" required></div>
+      <div class="field"><label>Ngày hẹn</label>${vnDateInput({id:'calWhen', value:a.date||isoLocal(new Date()), required:true})}</div>
+      <div class="field"><label>Giờ hẹn</label>${vnTimeInput({id:'calTime', value:a.time||'08:00'})}</div>
       <div class="field">
         <label>Người phụ trách</label>
         <input id="calStaff" list="calStaffList" placeholder="VD: B/S Huy, BS Ly..." value="${esc(a.staff||'')}">
@@ -6718,7 +6858,7 @@ function calModal(a){
       </div>
       <div class="field">
         <label>Trạng thái</label>
-        <select id="calStatus" onchange="const w=$('#calDoneDateWrap'), d=$('#calDoneDate'); if(w)w.style.display=this.value==='done'?'block':'none'; if(this.value==='done'&&d&&!d.value)d.value=isoLocal(new Date());">
+        <select id="calStatus" onchange="const w=$('#calDoneDateWrap'), d=$('#calDoneDate'); if(w)w.style.display=this.value==='done'?'block':'none'; if(this.value==='done'&&d&&!d.value)vnSetDateVal(d, isoLocal(new Date()));">
           <option value="booked" ${a.status==='booked'?'selected':''}>Đã đặt (Màu riêng của khách)</option>
           <option value="done" ${a.status==='done'?'selected':''}>Hoàn thành (Màu xanh lá)</option>
           <option value="cancel" ${a.status==='cancel'?'selected':''}>Hủy</option>
@@ -6726,7 +6866,7 @@ function calModal(a){
       </div>
       <div class="field" id="calDoneDateWrap" style="display:${a.status==='done'?'block':'none'};">
         <label>Ngày hoàn thành (để đối chiếu lịch sử)</label>
-        <input id="calDoneDate" type="date" value="${a.doneAt ? isoLocal(new Date(a.doneAt)) : (a.status==='done' ? (a.date||isoLocal(new Date())) : '')}">
+        ${vnDateInput({id:'calDoneDate', value:a.doneAt ? isoLocal(new Date(a.doneAt)) : (a.status==='done' ? (a.date||isoLocal(new Date())) : '')})}
       </div>
       <div class="field"><label>Buổi số</label><input id="calSession" type="number" min="1" value="${a.session||1}" required></div>
       <div class="field"><label>Tổng số buổi</label><input id="calTotal" type="number" min="1" value="${a.total||1}" required></div>
@@ -6923,14 +7063,14 @@ function editStaffModal(sid){
       <div class="field"><label>Số điện thoại</label><input name="phone" value="${esc(x.phone||'')}" placeholder="09..."></div>
       <div class="field"><label>Chức vụ</label><input name="roleTitle" value="${esc(x.roleTitle||'KTV')}" placeholder="VD: Bác sĩ, KTV, Thu ngân..."></div>
       <div class="field"><label>Lương cơ bản (đ)</label><input name="baseSalary" type="text" inputmode="numeric" value="${x.baseSalary?fmtMoneyStr(x.baseSalary):''}" placeholder="0" oninput="onMoneyInput(this)" required></div>
-      <div class="field"><label>Ngày vào làm</label><input name="joinDate" type="date" value="${esc(x.joinDate||'')}"></div>
+      <div class="field"><label>Ngày vào làm</label>${vnDateInput({name:'joinDate', value:x.joinDate||''})}</div>
       <div class="field"><label>Trạng thái</label>
         <select name="active" onchange="const w=$('#staffLeftWrap');if(w)w.style.display=this.value==='0'?'block':'none';">
           <option value="1" ${x.active!==false?'selected':''}>Đang làm việc</option>
           <option value="0" ${x.active===false?'selected':''}>Đã nghỉ</option>
         </select>
       </div>
-      <div class="field" id="staffLeftWrap" style="display:${x.active===false?'block':'none'};"><label>Ngày nghỉ việc</label><input name="leftAt" type="date" value="${esc(x.leftAt||isoLocal(new Date()))}"></div>
+      <div class="field" id="staffLeftWrap" style="display:${x.active===false?'block':'none'};"><label>Ngày nghỉ việc</label>${vnDateInput({name:'leftAt', value:x.leftAt||isoLocal(new Date())})}</div>
     </div>
   `, sid ? 'Lưu thay đổi' : 'Thêm nhân viên');
   submitModal(t => {
@@ -6978,7 +7118,7 @@ function viewStaffCommissionDetail(sid){
   const apts = staffDoneAptsInMonth(st.name, payrollYear, payrollMonth);
   const totalComm = apts.reduce((sum, a) => sum + getAptCommission(a), 0);
 
-  modal(`Chi tiết hoa hồng — ${esc(st.name)} (Tháng ${payrollMonth}/${payrollYear})`, `
+  modal(`Chi tiết hoa hồng — ${esc(st.name)} (Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear})`, `
     <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <span>Tổng số buổi hoàn thành: <b>${apts.length} buổi</b></span>
       <span>Tổng hoa hồng: <b class="good">${money(totalComm)}</b></span>
@@ -7005,9 +7145,9 @@ function payMonthlySalaryToFinance(totalPayroll){
   if(!(totalPayroll > 0)) return alert('Tổng quỹ lương tháng này đang là 0 đ.');
   const ymKey = `${payrollYear}-${String(payrollMonth).padStart(2,'0')}`;
   if(db.payrollPaid && db.payrollPaid[ymKey]){
-    if(!confirm(`Tháng ${payrollMonth}/${payrollYear} đã được chi lương (${money(db.payrollPaid[ymKey].total)}) vào Thu chi trước đó. Bạn có muốn tạo thêm phiếu chi mới?`)) return;
+    if(!confirm(`Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear} đã được chi lương (${money(db.payrollPaid[ymKey].total)}) vào Thu chi trước đó. Bạn có muốn tạo thêm phiếu chi mới?`)) return;
   } else {
-    if(!confirm(`Xác nhận chi tổng quỹ lương Tháng ${payrollMonth}/${payrollYear} là ${money(totalPayroll)} sang tab Thu chi?`)) return;
+    if(!confirm(`Xác nhận chi tổng quỹ lương Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear} là ${money(totalPayroll)} sang tab Thu chi?`)) return;
   }
   const lastDayOfMonth = new Date(Number(payrollYear), Number(payrollMonth), 0);
   const expenseAt = new Date(isoLocal(lastDayOfMonth) + 'T18:00:00').toISOString();
@@ -7018,7 +7158,7 @@ function payMonthlySalaryToFinance(totalPayroll){
     type: 'expense',
     category: 'Lương & Hoa hồng NV',
     method: 'Chuyển khoản',
-    note: `Chi lương nhân viên Tháng ${payrollMonth}/${payrollYear} (Kỳ ${pRange.label})`,
+    note: `Chi lương nhân viên Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear} (Kỳ ${pRange.label})`,
     amount: totalPayroll,
     by: user.name
   });
@@ -7186,7 +7326,7 @@ function payrollPage(){
     bodyHtml = `
       <div class="calnav" style="margin-top:0;">
         <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
-        <div class="calnav-title">Chấm công Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
+        <div class="calnav-title">Chấm công Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
         <div><button type="button" class="secondary" onclick="const c=currentPayrollYM();payrollYear=c.y;payrollMonth=c.m;payrollPage()">Kỳ hiện tại</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
       </div>
       <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;">
@@ -7229,7 +7369,7 @@ function payrollPage(){
     bodyHtml = `
       <div class="calnav" style="margin-top:0;">
         <div><button type="button" class="secondary" onclick="payrollShiftMonth(-1)">← Tháng trước</button></div>
-        <div class="calnav-title">Bảng lương Tháng ${payrollMonth}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
+        <div class="calnav-title">Bảng lương Tháng ${String(payrollMonth).padStart(2,'0')}/${payrollYear} <span class="muted small" style="font-weight:500;">(Kỳ ${payrollDateRange(payrollYear, payrollMonth).label})</span></div>
         <div><button type="button" class="secondary" onclick="const c=currentPayrollYM();payrollYear=c.y;payrollMonth=c.m;payrollPage()">Kỳ hiện tại</button> <button type="button" class="secondary" onclick="payrollShiftMonth(1)">Tháng sau →</button></div>
       </div>
 
