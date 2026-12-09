@@ -263,9 +263,20 @@ h3{font-size:14px;font-weight:600;margin:0 0 8px;color:var(--ink-2)}
 
 .tablewrap{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:#FFFFFF}
 table{border-collapse:collapse;width:100%;min-width:640px;background:transparent}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
-th{color:var(--ink-2);font-weight:600;font-size:12.5px;background:var(--surface-2)}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+td{font-variant-numeric:tabular-nums}
+th{color:var(--ink-2);font-weight:600;font-size:13px;line-height:1.3;background:var(--surface-2);white-space:nowrap}
 .tablewrap th{position:sticky;top:0;z-index:2}
+table.sales-table{min-width:1040px}
+table.sales-table th:nth-child(1),table.sales-table td:nth-child(1){width:96px;white-space:nowrap}
+table.sales-table th:nth-child(2),table.sales-table td:nth-child(2){width:136px;white-space:nowrap;font-size:13px}
+table.sales-table th:nth-child(4),table.sales-table td:nth-child(4),
+table.sales-table th:nth-child(5),table.sales-table td:nth-child(5),
+table.sales-table th:nth-child(6),table.sales-table td:nth-child(6),
+table.sales-table th:nth-child(7),table.sales-table td:nth-child(7),
+table.sales-table th:nth-child(8),table.sales-table td:nth-child(8){text-align:right;white-space:nowrap;font-weight:500}
+table.sales-table th:nth-child(9),table.sales-table td:nth-child(9){text-align:center;white-space:nowrap}
+table.sales-table th:last-child,table.sales-table td:last-child{text-align:right;white-space:nowrap}
 .vn-date-wrap{position:relative;display:inline-flex;align-items:center;width:100%}
 .vn-date-wrap.compact{width:146px}
 .vn-date-wrap input.vn-date-txt{width:100%;padding-right:32px;font-variant-numeric:tabular-nums}
@@ -413,9 +424,10 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 /* Customer table sticky header with Liquid Glass & full height */
 .shell.customers-view #content{display:flex;flex-direction:column}
 #content .customer-table-wrap{flex:1 1 auto;height:100%;max-height:none;overflow:auto !important}
+#content .customer-table-wrap table{table-layout:auto;min-width:1120px;width:100%}
 #content .customer-table-wrap thead{
   position:sticky;top:0;z-index:5;
-  background:linear-gradient(155deg, rgba(54,54,52,.78) 0%, rgba(34,34,32,.72) 100%);
+  background:linear-gradient(155deg, rgba(54,54,52,.82) 0%, rgba(34,34,32,.76) 100%);
   -webkit-backdrop-filter:blur(22px) saturate(160%);
   backdrop-filter:blur(22px) saturate(160%);
   box-shadow:0 6px 18px rgba(22,22,21,.10), inset 0 1px 0 rgba(255,255,255,.32);
@@ -423,16 +435,38 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 #content .customer-table-wrap thead th{
   position:static;background:transparent !important;color:#F5F5F2 !important;
   border-bottom:2px solid var(--gold) !important;white-space:nowrap;
-  padding:14px 12px;font-size:15px;line-height:1.3;font-weight:600;
+  padding:12px 14px;font-size:13px;line-height:1.3;font-weight:600;
 }
-#content .customer-table-wrap th:first-child,#content .customer-table-wrap td:first-child{
-  padding-left:20px;
+#content .customer-table-wrap tbody td{
+  padding:11px 14px;font-size:14px;line-height:1.45;vertical-align:middle;
+}
+#content .customer-table-wrap th:nth-child(1),#content .customer-table-wrap td:nth-child(1){
+  width:9%;min-width:110px;padding-left:24px;white-space:nowrap;font-size:13px;
+}
+#content .customer-table-wrap th:nth-child(2),#content .customer-table-wrap td:nth-child(2){
+  width:18%;min-width:175px;
+}
+#content .customer-table-wrap td:nth-child(2){font-weight:600;color:var(--ink)}
+#content .customer-table-wrap th:nth-child(3),#content .customer-table-wrap td:nth-child(3){
+  width:8%;min-width:84px;text-align:center;white-space:nowrap;
+}
+#content .customer-table-wrap th:nth-child(4),#content .customer-table-wrap td:nth-child(4){
+  width:11%;min-width:122px;white-space:nowrap;font-weight:500;
+}
+#content .customer-table-wrap th:nth-child(5),#content .customer-table-wrap td:nth-child(5){
+  width:9%;min-width:96px;text-align:center;white-space:nowrap;font-size:13px;
+}
+#content .customer-table-wrap th:nth-child(6),#content .customer-table-wrap td:nth-child(6){
+  width:10%;min-width:110px;text-align:right;white-space:nowrap;font-weight:600;
+}
+#content .customer-table-wrap th:nth-child(7),#content .customer-table-wrap td:nth-child(7){
+  width:11%;min-width:120px;text-align:right;white-space:nowrap;font-weight:600;
 }
 #content .customer-table-wrap th:nth-child(8),#content .customer-table-wrap td:nth-child(8){
-  text-align:center;
+  width:11%;min-width:128px;text-align:center;white-space:nowrap;
 }
-#content .customer-table-wrap th:last-child,#content .customer-table-wrap td:last-child{
-  padding-right:20px;text-align:right;width:1%;white-space:nowrap;
+#content .customer-table-wrap th:nth-child(9),#content .customer-table-wrap td:nth-child(9){
+  width:13%;min-width:232px;padding-right:24px;text-align:right;white-space:nowrap;
 }
 #content .customer-table-wrap th:last-child{
   text-align:center;
@@ -442,7 +476,44 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 }
 @media(max-width:768px){
   .shell.customers-view #content{display:block}
-  #content .customer-table-wrap{height:auto;max-height:none}
+  #content .customer-table-wrap{height:auto;max-height:none;overflow:visible !important}
+  #content .customer-table-wrap table{table-layout:auto;min-width:0}
+  #content .customer-table-wrap th,#content .customer-table-wrap td{width:100% !important;padding-left:0;padding-right:0}
+  .customer-toolbar{flex-direction:column;align-items:stretch;gap:8px}
+  .customer-filters,.customer-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  #customerSearchInput{width:100% !important;min-width:0 !important;flex:1 1 100% !important}
+  .customer-filters select{flex:1 1 140px;min-width:0 !important}
+  .customer-actions button{flex:1 1 auto}
+  .tablewrap{border:0;border-radius:0;background:transparent;overflow:visible !important}
+  .tablewrap table{min-width:0 !important;width:100% !important;display:block}
+  .tablewrap thead{display:none !important}
+  .tablewrap tbody{display:flex;flex-direction:column;gap:10px}
+  .tablewrap tbody tr{
+    display:block;background:#FFFFFF;border:1px solid var(--line);
+    border-radius:12px;padding:10px 14px;box-shadow:0 2px 8px rgba(22,22,21,.04);
+  }
+  .tablewrap tbody tr td{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    width:100% !important;padding:5px 0 !important;border-bottom:1px dashed var(--line) !important;
+    text-align:right !important;white-space:normal !important;font-size:13.5px !important;min-height:30px;
+  }
+  .tablewrap tbody tr td::before{
+    content:attr(data-label);font-size:12.5px;font-weight:600;color:var(--ink-2);
+    text-align:left;flex:0 0 auto;max-width:46%;
+  }
+  .tablewrap tbody tr td:last-child{
+    border-bottom:0 !important;padding-top:10px !important;padding-bottom:2px !important;
+    justify-content:flex-end;flex-wrap:wrap;gap:6px;
+  }
+  .tablewrap tbody tr td[data-label="Thao tác"]::before,
+  .tablewrap tbody tr td[data-label="Chi tiết"]::before{display:none}
+  .tablewrap tbody tr td:has(.debt-items-list){
+    flex-direction:column;align-items:stretch;text-align:left !important;gap:6px;
+  }
+  .tablewrap tbody tr td.empty{
+    display:block;text-align:center !important;padding:20px 12px !important;border-bottom:0 !important;
+  }
+  .tablewrap tbody tr td.empty::before{display:none}
 }
 
 /* Responsive Tablet / MacBook */
@@ -598,9 +669,9 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 .wait-panel.collapsed .wait-panel-title,.wait-panel.collapsed .wait-panel-add,.wait-panel.collapsed .wait-panel-body{display:none !important}
 .wait-panel-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:10px;width:100%}
 .wait-panel.collapsed .wait-panel-head{display:flex;justify-content:center;margin-bottom:0}
-.wait-toggle-btn{width:28px;height:28px;min-height:28px !important;padding:0 !important;border-radius:6px !important;background:var(--surface-2) !important;color:var(--ink-2) !important;font-size:18px !important;line-height:1;border:1px solid var(--line) !important}
-.wait-toggle-btn:hover{background:#DCDCD9 !important;color:var(--ink) !important}
-.wait-collapsed-badge{display:none;writing-mode:vertical-rl;text-orientation:mixed;font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:.3px;cursor:pointer;padding:6px 0}
+.wait-toggle-btn{width:28px;height:28px;min-height:28px !important;padding:0 !important;border-radius:var(--radius-control) !important;background:var(--sidebar-surface) !important;color:#E8E8E6 !important;font-size:18px !important;line-height:1;border:1px solid rgba(255,255,255,.12) !important;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.wait-toggle-btn:hover{background:#343431 !important;color:#FFFFFF !important}
+.wait-collapsed-badge{display:none;writing-mode:vertical-rl;text-orientation:mixed;font-size:12px;font-weight:600;color:#DCDCD6;letter-spacing:.3px;cursor:pointer;padding:6px 0}
 .wait-panel.collapsed .wait-collapsed-badge{display:block}
 .cal-layout>.box{min-width:0;min-height:0;display:flex;flex-direction:column;max-height:calc(100dvh - 100px);background:transparent;border:0;padding:0;box-shadow:none;border-radius:0}
 .cal-layout>.box .calnav,.cal-layout>.box .calfilters,.cal-layout>.box .calendar-tools-panel{flex-shrink:0}
@@ -665,11 +736,34 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 .apt-done-btn{padding:1px 5px !important;font-size:10px !important;border-radius:5px !important;background:rgba(255,255,255,.85) !important;color:#1F6F58 !important;border:1px solid #B9DFC8 !important}
 .apt-done-btn:hover{background:#1F6F58 !important;color:#FFFFFF !important}
 
-/* Khung khach chua sap lich */
-.wait-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-card);padding:16px;position:sticky;top:0;max-height:calc(100dvh - 116px);overflow-y:auto}
-.wait-panel>div:last-child{max-height:none !important;overflow:visible !important}
-.wait-item{border:1px solid var(--line);border-left:3.5px solid var(--gold);border-radius:8px;padding:10px;margin-bottom:8px;background:#FFFFFF;cursor:grab;position:relative;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
-.wait-item:hover{border-color:var(--line-strong);box-shadow:0 4px 12px rgba(22,22,21,.06)}
+/* Khung khach chua sap lich (dong bo Liquid Glass voi .sidebar) */
+.wait-panel{
+  background:linear-gradient(155deg, rgba(54,54,52,.78) 0%, rgba(34,34,32,.72) 100%);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  border:1px solid rgba(255,255,255,.24);
+  border-radius:var(--radius-card);
+  box-shadow:0 12px 32px rgba(22,22,21,.14), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+  color:#F2F2EF;
+  padding:16px;
+  position:sticky;top:0;
+  height:calc(100dvh - 100px);max-height:calc(100dvh - 100px);
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:padding .18s var(--ease);
+}
+.wait-panel.collapsed{height:auto;max-height:calc(100dvh - 100px)}
+.wait-panel-title{color:#F2F2EF}
+.wait-panel-add{background:var(--sidebar-surface) !important;color:#E8E8E6 !important;border:1px solid rgba(255,255,255,.12) !important;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.wait-panel-add:hover{background:#343431 !important;color:#FFFFFF !important}
+.wait-panel-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.wait-list-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px}
+#calWaitSearch{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);color:#F5F5F2;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+#calWaitSearch::placeholder{color:rgba(242,242,239,.62)}
+#calWaitSearch:focus{background:rgba(255,255,255,.16);border-color:var(--gold);outline:none}
+.wait-panel .muted{color:rgba(242,242,239,.72)}
+.wait-item{color:var(--ink);border:1px solid rgba(255,255,255,.28);border-left:3.5px solid var(--gold);border-radius:10px;padding:10px;margin-bottom:8px;background:rgba(255,255,255,.95);cursor:grab;position:relative;box-shadow:0 2px 8px rgba(0,0,0,.14);transition:transform .15s var(--ease),box-shadow .15s var(--ease),border-color .15s var(--ease)}
+.wait-item .muted{color:var(--muted)}
+.wait-item:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.55);box-shadow:0 8px 18px rgba(0,0,0,.22)}
 .wait-item-title{font-weight:600;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:6px}
 .wait-item-sub{font-size:12px;color:var(--ink-2);margin-top:3px}
 .wait-item-meta{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1523,7 +1617,31 @@ function staggerReveal(){
   applyStaggerList(items, 16);
 }
 function go(k){if(!allowed(k))return;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;revealNext=true;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
-function table(head,rows,cls=''){return `<div class="tablewrap"><table${cls?` class="${cls}"`:''}><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
+function table(head,rows,cls=''){
+  const cleanHead=head.map(h=>String(h).replace(/<[^>]+>/g,'').trim());
+  let tbodyHtml='';
+  if(rows.length){
+    const tpl=document.createElement('template');
+    tpl.innerHTML='<table><tbody>'+rows.join('')+'</tbody></table>';
+    const tb=tpl.content.querySelector('tbody');
+    if(tb){
+      Array.from(tb.children).forEach(tr=>{
+        if(tr.tagName!=='TR')return;
+        Array.from(tr.children).forEach((td,idx)=>{
+          if(td.tagName==='TD'&&cleanHead[idx]&&!td.hasAttribute('data-label')&&!td.classList.contains('empty')){
+            td.setAttribute('data-label',cleanHead[idx]);
+          }
+        });
+      });
+      tbodyHtml=tb.innerHTML;
+    }else{
+      tbodyHtml=rows.join('');
+    }
+  }else{
+    tbodyHtml=`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`;
+  }
+  return `<div class="tablewrap"><table${cls?` class="${cls}"`:''}><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${tbodyHtml}</tbody></table></div>`;
+}
 
 let dashYear = new Date().getFullYear();
 let dashMonth = new Date().getMonth() + 1; // 1..12 hoặc 'all' (Cả năm)
@@ -4219,7 +4337,7 @@ function sales(){
           <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
           <td class="${saleStatusClass(s)}">${saleStatusLabel(s)}</td>
           <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">In phiếu</button>${user && ['owner','manager'].includes(user.role) ? ` <button class="secondary" style="border:1px solid var(--gold);color:var(--gold-ink);" onclick="editSaleDateModal(${s.id})">Sửa ngày</button>` : ''} <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
-        </tr>`));
+        </tr>`), 'sales-table');
       })()}
     </div>`;
   renderSalePicker();
@@ -6389,7 +6507,7 @@ function calendarPage(){
 
   const waitHtml = waitList.length ? waitList.map(p=>{
     const col = customerColor(p.customerId, p.customerName);
-    return `<div class="wait-item" style="border-left-color:${col.border};background:${col.bg}55;" draggable="true" data-pkg-id="${esc(p.id)}" data-cust-id="${esc(p.customerId||'')}" onmouseenter="scheduleWaitPopover(this.dataset.pkgId, this.dataset.custId, this)" onmouseleave="cancelWaitPopover()" onmousedown="cancelWaitPopover()" ondragstart="cancelWaitPopover();calDragStart(event,'pkg',${p.id})">
+    return `<div class="wait-item" style="border-left-color:${col.border};background:linear-gradient(0deg,${col.bg}45,${col.bg}45),rgba(255,255,255,.95);" draggable="true" data-pkg-id="${esc(p.id)}" data-cust-id="${esc(p.customerId||'')}" onmouseenter="scheduleWaitPopover(this.dataset.pkgId, this.dataset.custId, this)" onmouseleave="cancelWaitPopover()" onmousedown="cancelWaitPopover()" ondragstart="cancelWaitPopover();calDragStart(event,'pkg',${p.id})">
       <div class="wait-item-title">
         <span>${esc(p.customerName)}</span>
         <span class="tag" style="background:${col.bg};color:${col.text};font-weight:700;">Còn ${p.remaining}/${p.total} buổi</span>
@@ -6428,7 +6546,7 @@ function calendarPage(){
         <div style="margin:0 0 10px;">
           <input id="calWaitSearch" placeholder="Tìm tên hoặc SĐT khách" value="${esc(calWaitFilterQ)}" oninput="calWaitFilterQ=this.value; calendarPage()">
         </div>
-        <div style="max-height:68vh;overflow-y:auto;padding-right:2px;">
+        <div class="wait-list-scroll">
           ${waitHtml}
         </div>
       </div>
