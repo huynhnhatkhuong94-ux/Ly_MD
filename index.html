@@ -5550,7 +5550,7 @@ function editCustomer(i){
               <div style="text-align:right;white-space:nowrap;opacity:.9;">${esc(x.phone||'Chưa có SĐT')}</div>
             </div>
           </div>
-          <div class="muted small" style="margin-top:4px;">💡 Nhấp đúp vào thẻ để xem lịch sử thẻ trả trước</div>
+          
         </div>
       </div>
       <div style="grid-column: 2 / -1;">
@@ -5572,14 +5572,14 @@ function editCustomer(i){
         </div>
         <div id="custPaneTreatments" class="cust-compact-pane" style="display:none;">
           <h3 style="margin:0 0 10px; color:var(--green);">Lịch sử Liệu trình & Tiến độ thực hiện</h3>
-          <div style="max-height:50vh; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:10px;">
+          <div style="max-height:70vh; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:10px;">
             ${treatmentsOnlyArr.length ? treatmentsOnlyArr.join('') : '<p class="muted small">Khách hàng chưa có liệu trình nào.</p>'}
             ${extraRightHtml}
           </div>
         </div>
         <div id="custPanePrepaid" class="cust-compact-pane" style="display:none;">
           <h3 style="margin:0 0 10px; color:var(--gold-ink);">Lịch sử Thẻ trả trước</h3>
-          <div id="custModalPrepaidBody" style="max-height:50vh; overflow-y:auto; padding-right:4px;"></div>
+          <div id="custModalPrepaidBody" style="max-height:70vh; overflow-y:auto; padding-right:4px;"></div>
         </div>
       </div>
     </div>
