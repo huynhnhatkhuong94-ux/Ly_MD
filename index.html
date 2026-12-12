@@ -1280,12 +1280,7 @@ if(!db.payrollAllowances || typeof db.payrollAllowances !== 'object') db.payroll
   const badNames = new Set(ungroupedSvs.map(sv => (sv.name||'').toLowerCase().trim()));
   db.services = db.services.filter(sv => !badIds.has(Number(sv.id)));
 
-  // Đồng bộ toàn bộ mã hóa đơn cũ sang chuẩn HD...
-  if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
-  if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
-  if(Array.isArray(db.sales)){
-    db.sales.forEach(s => { if(s) s.code = saleCode(s); });
-  }
+
 
   // Cập nhật hoặc xóa hóa đơn chứa dịch vụ thuộc "Chưa phân nhóm"
   if(Array.isArray(db.sales)){
@@ -1335,6 +1330,12 @@ if(!db.payrollAllowances || typeof db.payrollAllowances !== 'object') db.payroll
   }
   try{localStorage.setItem(KEY,JSON.stringify(db))}catch{}
 })();
+// Đảm bảo dữ liệu kho & mã hóa đơn luôn hợp lệ
+if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+if(Array.isArray(db.sales)){
+  db.sales.forEach(s => { if(s) s.code = saleCode(s); });
+}
 // Đảm bảo mọi category đang có trong products đều nằm trong productGroups
 db.products.forEach(p=>{
   const cat = (p.category || 'Khác').trim();
@@ -2439,14 +2440,16 @@ function importProductStock(pid) {
     if (!Number.isInteger(q) || q <= 0) throw Error('Số lượng nhập phải là số nguyên dương');
     const note = val(t,'note').trim();
     if(isApprover){
+      if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
       const before = Number(p.stock || 0);
       const after = before + q;
       p.stock = after;
       db.stockMoves.push({ id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q, beforeStock: before, afterStock: after, note, by: user.name });
     } else {
       if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
-      const rid = id();
-      const code = 'PN' + rid;
+      if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+      const rid = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+      const code = 'PN' + id();
       db.stockImportRequests.push({
         id: rid, code, at: today(), by: user.name, byRole: user.role, note, status: 'pending',
         items: [{ productId: p.id, name: p.name, sku: p.sku || '', unit: p.unit || '', qty: q, snapshotStock: Number(p.stock || 0) }]
@@ -3119,6 +3122,7 @@ function submitWhImport(){
   const isApprover = ['owner','manager'].includes(user.role);
   const note = (document.getElementById('whNoteInp')?.value || whImportNote || '').trim();
   if(isApprover){
+    if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
     whImportCart.forEach(it => {
       const p = db.products.find(z => Number(z.id) === Number(it.productId));
       if(!p) return;
@@ -3135,8 +3139,9 @@ function submitWhImport(){
     productsAndServicesPage();
   } else {
     if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
-    const rid = id();
-    const code = 'PN' + rid;
+    if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+    const rid = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+    const code = 'PN' + id();
     db.stockImportRequests.push({
       id: rid, code, at: today(), by: user.name, byRole: user.role, note, status: 'pending',
       items: whImportCart.map(it => {
@@ -3158,12 +3163,16 @@ function submitWhImport(){
 }
 
 function approveWhRequest(rid){
-  if(!['owner','manager'].includes(user.role)) return;
-  const req = (db.stockImportRequests || []).find(r => Number(r.id) === Number(rid));
-  if(!req || req.status !== 'pending') return;
+  if(!['owner','manager'].includes(user.role) && user.username !== 'admin') return alert('Bạn không có quyền duyệt phiếu nhập kho.');
+  if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+  if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+  const req = db.stockImportRequests.find(r => Number(r.id) === Number(rid));
+  if(!req) return alert('Không tìm thấy phiếu nhập kho này.');
+  if(req.status !== 'pending'){ productsAndServicesPage(); return alert('Phiếu này đã được xử lý trước đó.'); }
+  const missing = [];
   (req.items || []).forEach(it => {
-    const p = db.products.find(z => Number(z.id) === Number(it.productId)) || db.products.find(z => (z.name||'').trim() === (it.name||'').trim());
-    if(!p) return;
+    const p = db.products.find(z => Number(z.id) === Number(it.productId)) || db.products.find(z => (z.name||'').trim().toLowerCase() === (it.name||'').trim().toLowerCase());
+    if(!p){ missing.push(it.name || ('ID ' + it.productId)); return; }
     const before = Number(p.stock || 0);
     const q = Math.max(1, Math.round(Number(it.qty) || 1));
     const after = before + q;
@@ -3179,21 +3188,27 @@ function approveWhRequest(rid){
   req.approvedAt = today();
   req.approvedBy = user.name;
   save();
-  alert(`Đã duyệt và cộng tồn kho cho phiếu ${req.code}.`);
   productsAndServicesPage();
+  if(missing.length) alert(`Đã duyệt phiếu ${req.code}, nhưng không tìm thấy sản phẩm: ${missing.join(', ')}`);
+  else alert(`Đã duyệt và cộng tồn kho cho phiếu ${req.code}.`);
 }
 
 function rejectWhRequest(rid){
-  if(!['owner','manager'].includes(user.role)) return;
-  const req = (db.stockImportRequests || []).find(r => Number(r.id) === Number(rid));
-  if(!req || req.status !== 'pending') return;
-  const reason = prompt(`Lý do từ chối phiếu ${req.code} (có thể bỏ trống):`, '') || '';
-  req.status = 'rejected';
-  req.rejectedReason = reason.trim();
-  req.approvedAt = today();
-  req.approvedBy = user.name;
-  save();
-  productsAndServicesPage();
+  if(!['owner','manager'].includes(user.role) && user.username !== 'admin') return alert('Bạn không có quyền từ chối phiếu nhập kho.');
+  if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+  const req = db.stockImportRequests.find(r => Number(r.id) === Number(rid));
+  if(!req) return alert('Không tìm thấy phiếu nhập kho này.');
+  if(req.status !== 'pending'){ productsAndServicesPage(); return alert('Phiếu này đã được xử lý trước đó.'); }
+  modal(`Từ chối phiếu nhập ${esc(req.code)}`, `
+    <div class="field"><label>Người đề xuất</label><input value="${esc(req.by)} (${date(req.at)})" disabled></div>
+    <div class="field"><label>Lý do từ chối (tùy chọn)</label><input name="reason" placeholder="VD: Sai số lượng / chưa nhận hàng..." autofocus></div>
+  `, 'Xác nhận từ chối');
+  submitModal(t => {
+    req.status = 'rejected';
+    req.rejectedReason = val(t, 'reason').trim();
+    req.approvedAt = today();
+    req.approvedBy = user.name;
+  });
 }
 
 function openWhAdjustModal(pid){
@@ -3437,7 +3452,7 @@ function warehouseTabBody(canEdit){
 function productsAndServicesPage(){
   const curTw = document.querySelector('.catalog-body-wrap .ps-list-wrap, .catalog-body-wrap .tablewrap');
   if(curTw) window._psTableScrollTop = curTw.scrollTop;
-  const canEdit = ['owner','manager'].includes(user.role);
+  const canEdit = ['owner','manager'].includes(user.role) || user.username === 'admin';
   const hadFocus = document.activeElement && document.activeElement.id === 'psSearchInput';
   const curPos = hadFocus ? document.activeElement.selectionStart : null;
   let body;
@@ -9731,6 +9746,9 @@ async function sbPullAll(showNotice = false){
       _sbLastUpdated = sRes.data.updated_at || '';
       const remoteData = sRes.data.data;
       Object.assign(db, remoteData);
+      if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+      if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+      if(Array.isArray(db.sales)) db.sales.forEach(s => { if(s) s.code = saleCode(s); });
       if(ensureRealCustomersMigrated()){
         await sbPushAll();
       }
