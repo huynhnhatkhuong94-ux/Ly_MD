@@ -533,6 +533,13 @@ table.ps-table tbody tr{cursor:pointer;transition:background-color .12s var(--ea
 table.ps-table tbody tr:hover,table.ps-table tbody tr.selected{background:var(--gold-soft);}
 table.ps-table tbody tr.inactive{opacity:.56;}
 table.ps-table tbody tr:last-child td{border-bottom:0;}
+table.wh-hist-table th:nth-child(1),table.wh-hist-table td:nth-child(1){position:sticky;left:0;z-index:3;}
+table.wh-hist-table th:nth-child(2),table.wh-hist-table td:nth-child(2){position:sticky;left:48px;z-index:3;}
+table.wh-hist-table th:nth-child(3),table.wh-hist-table td:nth-child(3){position:sticky;left:498px;z-index:3;box-shadow:3px 0 6px -2px rgba(130,96,62,.12);}
+table.wh-hist-table thead th:nth-child(-n+3){z-index:5;background:var(--gold);}
+table.wh-hist-table tbody td:nth-child(-n+3){background:#FBF7F1;}
+table.wh-hist-table tbody tr:hover td:nth-child(-n+3){background:#F5EDE2;}
+table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;}
 .ps-list-wrap{
   flex:1 1 auto;min-height:0;overflow:auto;
   border:1px solid var(--line);border-radius:10px;background:#FFFFFF;
@@ -1487,7 +1494,7 @@ function saleCode(s){
   }
   return s.id != null ? ('HD' + s.id) : '';
 }
-function openSaleDetailModal(sid, returnCustId){
+function openSaleDetailModal(sid, returnCustId, returnWhProdId){
   const s = db.sales.find(x => Number(x.id) === Number(sid));
   if(!s) return alert('Không tìm thấy hóa đơn.');
   const cust = s.customerId ? db.customers.find(c => Number(c.id) === Number(s.customerId)) : db.customers.find(c => (c.name||'').toLowerCase().trim() === (s.customer||'').toLowerCase().trim());
@@ -1551,7 +1558,7 @@ function openSaleDetailModal(sid, returnCustId){
       <div style="display:flex;justify-content:space-between;"><span>Còn lại (công nợ)</span><b class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</b></div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
-      ${returnCustId ? `<button type="button" class="secondary" onclick="editCustomer(${Number(returnCustId)})">← Quay lại hồ sơ khách</button>` : ''}
+      ${returnCustId ? `<button type="button" class="secondary" onclick="editCustomer(${Number(returnCustId)})">← Quay lại hồ sơ khách</button>` : ''}${returnWhProdId ? `<button type="button" class="secondary" onclick="openWhReconcileDetailModal(${Number(returnWhProdId)})">← Quay lại đối soát</button>` : ''}
       <button type="button" onclick="printInvoice(${s.id}, true)">In hóa đơn</button>
       <button type="button" class="secondary" onclick="closeModal()">Đóng</button>
     </div>
@@ -1846,6 +1853,8 @@ function render(){
     backup: backup
   };
   (pageRouter[view] || dashboard)();
+  _attachContentScrollObserver();
+  restoreViewScroll(view);
   if(revealNext){revealNext=false;if(REVEAL_VIEWS.includes(view))staggerReveal()}
 }
 
@@ -1907,7 +1916,97 @@ function staggerReveal(){
   // For long lists/tables, cap max delay index at 16 while still applying reveal-item to ALL trailing rows so lower rows never pop in before upper rows
   applyStaggerList(items, 16);
 }
-function go(k){if(!allowed(k))return;window._psTableScrollTop=0;psGroupFilter='all';psSelectedItemId=null;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;revealNext=true;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
+// === BỘ GHI NHỚ VỊ TRÍ CUỘN TOÀN CỤC (CHỐNG TỰ NHẢY KHI THAO TÁC) ===
+window._viewScrollMem = window._viewScrollMem || {};
+window._restoringScroll = false;
+window._scrollResetPending = false;
+const _TRANSIENT_CLS = new Set(['drag-over-row','drop-over','reveal-item','selected','collapsed','open','active','ps-first-active','wait-collapsed']);
+
+function _scrollElKey(el, root){
+  if(!el || el === window || el === document || el === document.documentElement || el === document.body) return 'WINDOW';
+  if(el.id) return '#' + el.id;
+  const cls = [...el.classList].filter(c => !_TRANSIENT_CLS.has(c)).sort().join('.');
+  const base = (el.tagName || 'DIV') + (cls ? '.' + cls : '');
+  if(!root) return base;
+  const same = [...root.querySelectorAll(cls ? ('.' + [...el.classList].filter(c => !_TRANSIENT_CLS.has(c)).join('.')) : el.tagName)];
+  const idx = Math.max(0, same.indexOf(el));
+  return base + '#' + idx;
+}
+
+function _recordScrollEl(el){
+  if(window._restoringScroll || window._scrollResetPending) return;
+  if(!el || typeof view === 'undefined') return;
+  const modalRoot = document.getElementById('modalRoot');
+  if(el !== window && el !== document && modalRoot && modalRoot.contains(el)) return;
+  const mem = window._viewScrollMem[view] || (window._viewScrollMem[view] = { winX: 0, winY: 0, elems: {} });
+  if(el === window || el === document || el === document.documentElement || el === document.body){
+    mem.winX = window.scrollX || document.documentElement.scrollLeft || 0;
+    mem.winY = window.scrollY || document.documentElement.scrollTop || 0;
+    return;
+  }
+  const app = document.getElementById('app');
+  if(app && !app.contains(el)) return;
+  const key = _scrollElKey(el, app);
+  mem.elems[key] = { top: el.scrollTop || 0, left: el.scrollLeft || 0 };
+}
+
+if(!window._globalScrollListenerAttached){
+  window._globalScrollListenerAttached = true;
+  document.addEventListener('scroll', (ev) => {
+    const t = ev.target === document ? window : ev.target;
+    _recordScrollEl(t);
+  }, { capture: true, passive: true });
+}
+
+function resetViewScroll(v){
+  const k = v || (typeof view !== 'undefined' ? view : '');
+  if(k && window._viewScrollMem) delete window._viewScrollMem[k];
+  window._scrollResetPending = true;
+}
+
+function restoreViewScroll(v){
+  const k = v || (typeof view !== 'undefined' ? view : '');
+  if(window._scrollResetPending){
+    window._scrollResetPending = false;
+    return;
+  }
+  const mem = window._viewScrollMem && window._viewScrollMem[k];
+  if(!mem) return;
+  const apply = () => {
+    window._restoringScroll = true;
+    try{
+      if(typeof mem.winY === 'number') window.scrollTo(mem.winX || 0, mem.winY);
+      const app = document.getElementById('app');
+      if(app && mem.elems){
+        const all = [app, ...app.querySelectorAll('*')];
+        all.forEach(el => {
+          if(el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) return;
+          const key = _scrollElKey(el, app);
+          const saved = mem.elems[key];
+          if(saved){
+            if(typeof saved.top === 'number') el.scrollTop = saved.top;
+            if(typeof saved.left === 'number') el.scrollLeft = saved.left;
+          }
+        });
+      }
+    }catch{}
+    setTimeout(() => { window._restoringScroll = false; }, 30);
+  };
+  apply();
+  requestAnimationFrame(apply);
+}
+
+function _attachContentScrollObserver(){
+  const contentEl = document.getElementById('content');
+  if(!contentEl || contentEl._scrollObsAttached) return;
+  contentEl._scrollObsAttached = true;
+  const obs = new MutationObserver(() => {
+    if(typeof view !== 'undefined') restoreViewScroll(view);
+  });
+  obs.observe(contentEl, { childList: true });
+}
+
+function go(k){if(!allowed(k))return;resetViewScroll(k);window._psTableScrollTop=0;psGroupFilter='all';psSelectedItemId=null;cancelWaitPopover();calZoom=MOBILE_DEFAULT_ZOOM;prepaidTopupDraft=null;view=k;revealNext=true;cart=[];saleCustomerValue='';saleCustomerPhoneValue='';saleCustomerSelectedId=null;saleSearchQ='';saleGroupFilter='all';saleSelectedId=null;saleShowCustom=false;debtCollectSaleId=null;gbCart=[];gbSearchQ='';gbGroupFilter='all';gbSurcharge='';gbCustomerValue='';gbCustomerPhoneValue='';gbCustomerAddressValue='';gbCustomerSelectedId=null;gbStatusFilter='all';render()}
 function table(head,rows,cls=''){
   const cleanHead=head.map(h=>String(h).replace(/<[^>]+>/g,'').trim());
   let tbodyHtml='';
@@ -3075,11 +3174,56 @@ let whGroupFilter = 'all';
 let whImportCart = [];
 let whImportNote = '';
 let whRecSearchQ = '';
-let whRecStatus = 'all';
-let whRecFrom = '';
-let whRecTo = '';
+let whRecOnlyDiff = false;
+let whActualDraft = {};
 let whHistSearchQ = '';
-let whHistType = 'all';
+let whHistOnlyActive = false;
+let whHistPeriod = 'month';
+let whHistRefDate = (() => { const d = new Date(); const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+let whHistFrom = '';
+let whHistTo = '';
+
+function whLocalYMD(d){
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function whGetPeriodRange(){
+  const p = n => String(n).padStart(2,'0');
+  const fmtVN = d => `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`;
+  const base = whHistRefDate ? new Date(whHistRefDate + 'T12:00:00') : new Date();
+  let fromDate, toDate, label;
+  if(whHistPeriod === 'day'){
+    fromDate = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, 0, 0, 0);
+    toDate = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 23, 59, 59, 999);
+    label = `Ngày ${fmtVN(fromDate)}`;
+  } else if(whHistPeriod === 'week'){
+    const dow = base.getDay();
+    const diffMon = dow === 0 ? -6 : 1 - dow;
+    fromDate = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffMon, 0, 0, 0, 0);
+    toDate = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate() + 6, 23, 59, 59, 999);
+    label = `Tuần ${fmtVN(fromDate)} – ${fmtVN(toDate)}`;
+  } else if(whHistPeriod === 'custom' && (whHistFrom || whHistTo)){
+    const fBase = whHistFrom ? new Date(whHistFrom + 'T00:00:00') : new Date(base.getFullYear(), base.getMonth(), 1, 0, 0, 0, 0);
+    const tBase = whHistTo ? new Date(whHistTo + 'T23:59:59.999') : new Date(base.getFullYear(), base.getMonth() + 1, 0, 23, 59, 59, 999);
+    fromDate = fBase <= tBase ? fBase : tBase;
+    toDate = fBase <= tBase ? tBase : fBase;
+    label = `${fmtVN(fromDate)} – ${fmtVN(toDate)}`;
+  } else {
+    fromDate = new Date(base.getFullYear(), base.getMonth(), 1, 0, 0, 0, 0);
+    toDate = new Date(base.getFullYear(), base.getMonth() + 1, 0, 23, 59, 59, 999);
+    label = `Tháng ${p(base.getMonth()+1)}/${base.getFullYear()}`;
+  }
+  return { fromDate, toDate, fromStr: whLocalYMD(fromDate), toStr: whLocalYMD(toDate), label };
+}
+function whShiftPeriod(delta){
+  const d = whHistRefDate ? new Date(whHistRefDate + 'T12:00:00') : new Date();
+  if(whHistPeriod === 'day') d.setDate(d.getDate() + delta);
+  else if(whHistPeriod === 'week') d.setDate(d.getDate() + delta * 7);
+  else d.setMonth(d.getMonth() + delta);
+  whHistRefDate = whLocalYMD(d);
+  if(whHistPeriod === 'custom') whHistPeriod = 'month';
+  productsAndServicesPage();
+}
 
 function setWhSubTab(t){
   whSubTab = t;
@@ -3117,9 +3261,9 @@ function adjWhCartQty(idx, delta){
   productsAndServicesPage();
 }
 
-function submitWhImport(){
+function submitWhImport(forcePending = false){
   if(!whImportCart.length) return alert('Vui lòng thêm ít nhất 1 sản phẩm vào phiếu nhập.');
-  const isApprover = ['owner','manager'].includes(user.role);
+  const isApprover = (['owner','manager'].includes(user.role) || user.username === 'admin') && !forcePending;
   const note = (document.getElementById('whNoteInp')?.value || whImportNote || '').trim();
   if(isApprover){
     if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
@@ -3169,28 +3313,370 @@ function approveWhRequest(rid){
   const req = db.stockImportRequests.find(r => Number(r.id) === Number(rid));
   if(!req) return alert('Không tìm thấy phiếu nhập kho này.');
   if(req.status !== 'pending'){ productsAndServicesPage(); return alert('Phiếu này đã được xử lý trước đó.'); }
-  const missing = [];
-  (req.items || []).forEach(it => {
+
+  const fmtM = v => (v != null && v !== '' && !isNaN(Number(v))) ? Number(v).toLocaleString('vi-VN') : '';
+  const rows = (req.items || []).map((it, idx) => {
     const p = db.products.find(z => Number(z.id) === Number(it.productId)) || db.products.find(z => (z.name||'').trim().toLowerCase() === (it.name||'').trim().toLowerCase());
-    if(!p){ missing.push(it.name || ('ID ' + it.productId)); return; }
-    const before = Number(p.stock || 0);
-    const q = Math.max(1, Math.round(Number(it.qty) || 1));
-    const after = before + q;
-    p.stock = after;
-    db.stockMoves.push({
-      id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q,
-      beforeStock: before, afterStock: after,
-      note: `Duyệt ${req.code}${req.note ? ' · ' + req.note : ''}`,
-      by: req.by, approvedBy: user.name
+    const curPrice = p ? fmtM(p.price) : '';
+    const curListed = p ? fmtM(p.listedPrice) : '';
+    const curCost = p ? fmtM(p.cost) : '';
+    return `<tr>
+      <td class="muted small" style="text-align:center;">${idx + 1}</td>
+      <td>
+        <div style="font-weight:600;">${esc(it.name)}${!p ? ' <span class="bad small">(Không có trong DM)</span>' : ''}</div>
+        <div class="small muted">Nhập: <b class="good">+${Math.max(1, Math.round(Number(it.qty)||1))} ${esc(it.unit||'')}</b></div>
+      </td>
+      <td><input name="price_${idx}" value="${curPrice}" placeholder="Giá bán..." oninput="formatMoneyInput(this)" style="height:34px;padding:4px 8px;" ${!p?'disabled':''}></td>
+      <td><input name="listed_${idx}" value="${curListed}" placeholder="Giá niêm yết..." oninput="formatMoneyInput(this)" style="height:34px;padding:4px 8px;" ${!p?'disabled':''}></td>
+      <td><input name="cost_${idx}" value="${curCost}" placeholder="Giá nhập..." oninput="formatMoneyInput(this)" style="height:34px;padding:4px 8px;" ${!p?'disabled':''}></td>
+    </tr>`;
+  }).join('');
+
+  modal(`Duyệt & Cập nhật giá — ${esc(req.code)}`, `
+    <div style="background:#FAF6F0;border:1px solid #EADFD5;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;">
+      <div><b>Người đề xuất:</b> ${esc(req.by)} · <b>Thời gian:</b> ${date(req.at)}</div>
+      ${req.note ? `<div class="muted" style="margin-top:3px;"><b>Ghi chú:</b> ${esc(req.note)}</div>` : ''}
+    </div>
+    <div style="font-weight:600;margin-bottom:6px;font-size:13.5px;">Bảng cập nhật giá sản phẩm (giữ nguyên nếu không đổi)</div>
+    <div style="overflow-x:auto;">
+      <table class="cust-sales-detail-table" style="min-width:680px;">
+        <thead>
+          <tr>
+            <th style="width:48px;text-align:center;">STT</th>
+            <th>Tên sản phẩm</th>
+            <th style="width:140px;">Giá bán (đ)</th>
+            <th style="width:140px;">Giá niêm yết (đ)</th>
+            <th style="width:140px;">Giá nhập (đ)</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `, '✓ Xác nhận duyệt nhập kho');
+  const mEl = $('#modalRoot .modal');
+  if(mEl) mEl.style.width = 'min(820px, 95vw)';
+
+  submitModal(t => {
+    const missing = [];
+    (req.items || []).forEach((it, idx) => {
+      const p = db.products.find(z => Number(z.id) === Number(it.productId)) || db.products.find(z => (z.name||'').trim().toLowerCase() === (it.name||'').trim().toLowerCase());
+      if(!p){ missing.push(it.name || ('ID ' + it.productId)); return; }
+      const rawP = (val(t, `price_${idx}`) || '').trim();
+      const rawL = (val(t, `listed_${idx}`) || '').trim();
+      const rawC = (val(t, `cost_${idx}`) || '').trim();
+      if(rawP !== '') p.price = parseMoney(rawP);
+      if(rawL !== '') p.listedPrice = parseMoney(rawL);
+      else if(p.listedPrice != null && rawL === '') p.listedPrice = null;
+      if(rawC !== '') p.cost = parseMoney(rawC);
+      else if(p.cost != null && rawC === '') p.cost = null;
+
+      const before = Number(p.stock || 0);
+      const q = Math.max(1, Math.round(Number(it.qty) || 1));
+      const after = before + q;
+      p.stock = after;
+      db.stockMoves.push({
+        id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q,
+        beforeStock: before, afterStock: after,
+        reqId: req.id, reqCode: req.code,
+        note: `Duyệt ${req.code}${req.note ? ' · ' + req.note : ''}`,
+        by: req.by, approvedBy: user.name
+      });
     });
+    req.status = 'approved';
+    req.approvedAt = today();
+    req.approvedBy = user.name;
+    if(missing.length) setTimeout(() => alert(`Đã duyệt phiếu ${req.code}, nhưng không tìm thấy sản phẩm: ${missing.join(', ')}`), 50);
   });
-  req.status = 'approved';
-  req.approvedAt = today();
-  req.approvedBy = user.name;
+}
+
+function renderEditWhReqRows(){
+  const host = document.getElementById('whEditReqList');
+  if(!host) return;
+  const arr = window._whEditReqItems || [];
+  host.innerHTML = arr.length ? arr.map((it, i) => `
+    <div class="pill line" style="gap:10px;margin-bottom:6px;">
+      <div style="min-width:0;flex:1;"><b>${esc(it.name)}</b> <span class="small muted">(${esc(it.unit||'SP')})</span></div>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button type="button" class="cart-qty-btn" onclick="window._whEditReqItems[${i}].qty=Math.max(1,Number(window._whEditReqItems[${i}].qty||1)-1);renderEditWhReqRows()">-</button>
+        <input type="number" min="1" step="1" value="${Math.max(1, Number(it.qty||1))}" style="width:68px;height:30px;padding:3px 6px;text-align:center;" oninput="window._whEditReqItems[${i}].qty=Math.max(1,Math.round(Number(this.value)||1))">
+        <button type="button" class="cart-qty-btn" onclick="window._whEditReqItems[${i}].qty=Number(window._whEditReqItems[${i}].qty||1)+1;renderEditWhReqRows()">+</button>
+      </div>
+      <button type="button" class="danger" onclick="window._whEditReqItems.splice(${i},1);renderEditWhReqRows()">✕</button>
+    </div>`).join('') : '<p class="muted small">Phiếu đang trống, hãy thêm sản phẩm bên dưới.</p>';
+}
+
+function addProdToEditWhReq(){
+  const sel = document.getElementById('whEditAddProdSel');
+  if(!sel || !sel.value) return;
+  const p = db.products.find(z => Number(z.id) === Number(sel.value));
+  if(!p) return;
+  const arr = window._whEditReqItems || [];
+  const ex = arr.find(x => Number(x.productId) === Number(p.id));
+  if(ex) ex.qty = Number(ex.qty || 1) + 1;
+  else arr.push({ productId: p.id, name: p.name, sku: p.sku || '', unit: p.unit || '', qty: 1, snapshotStock: Number(p.stock || 0) });
+  renderEditWhReqRows();
+}
+
+function editWhRequestModal(rid){
+  if(!['owner','manager'].includes(user.role) && user.username !== 'admin') return alert('Bạn không có quyền sửa phiếu nhập kho.');
+  if(!Array.isArray(db.stockImportRequests)) return;
+  const req = db.stockImportRequests.find(r => Number(r.id) === Number(rid));
+  if(!req) return alert('Không tìm thấy phiếu nhập kho này.');
+  if(req.status !== 'pending'){ productsAndServicesPage(); return alert('Chỉ sửa được phiếu đang chờ duyệt.'); }
+
+  window._whEditReqItems = (req.items || []).map(it => ({ ...it }));
+  const prodOpts = db.products.filter(p => p.active !== false).map(p => `<option value="${p.id}">${esc(p.name)} (Tồn: ${Number(p.stock||0)})</option>`).join('');
+  modal(`Sửa phiếu nhập ${esc(req.code)}`, `
+    <div id="whEditReqList" style="max-height:260px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+      <select id="whEditAddProdSel" style="flex:1;">${prodOpts}</select>
+      <button type="button" class="secondary" onclick="addProdToEditWhReq()">+ Thêm SP</button>
+    </div>
+    <div class="field"><label>Ghi chú / Nhà cung cấp</label><input name="note" value="${esc(req.note||'')}" placeholder="Ghi chú phiếu nhập..."></div>
+  `, 'Lưu thay đổi');
+  const mEl = $('#modalRoot .modal');
+  if(mEl) mEl.style.width = 'min(700px, 95vw)';
+  renderEditWhReqRows();
+
+  submitModal(t => {
+    const arr = window._whEditReqItems || [];
+    if(!arr.length) throw Error('Phiếu phải có ít nhất 1 sản phẩm');
+    req.items = arr.map(it => ({ ...it, qty: Math.max(1, Math.round(Number(it.qty) || 1)) }));
+    req.note = val(t, 'note').trim();
+  });
+}
+
+function setWhActualCount(pid, rawVal, endStock){
+  const v = String(rawVal == null ? '' : rawVal).trim();
+  if(v === '') delete whActualDraft[pid];
+  else whActualDraft[pid] = v;
+
+  const cell = document.getElementById(`whDiffCell_${pid}`);
+  if(!cell) return;
+  if(v === ''){
+    cell.style.background = '';
+    cell.style.color = 'var(--muted)';
+    cell.innerHTML = '—';
+    return;
+  }
+  const actual = Number(v);
+  const diff = actual - Number(endStock || 0);
+  if(diff === 0){
+    cell.style.background = '';
+    cell.style.color = '#1F6F58';
+    cell.innerHTML = '<span style="font-weight:700;">0 (Khớp)</span>';
+  } else {
+    cell.style.background = '#FDECEC';
+    cell.style.color = '#B84A4D';
+    const dStr = diff > 0 ? `+${diff}` : String(diff);
+    cell.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-weight:700;">${dStr}</span>
+      <button type="button" class="danger" style="padding:4px 10px;font-size:12px;" onclick="openWhReconcileDetailModal(${pid})">Đối soát</button>
+    </div>`;
+  }
+}
+
+function openWhReconcileDetailModal(pid){
+  const p = db.products.find(z => Number(z.id) === Number(pid));
+  if(!p) return;
+  const { fromDate, toDate, label } = whGetPeriodRange();
+  const canEdit = ['owner','manager'].includes(user.role) || user.username === 'admin';
+  const nowStock = Number(p.stock || 0);
+  const pNameLower = (p.name || '').trim().toLowerCase();
+
+  let afterNet = 0, periodNet = 0, periodIn = 0, periodOut = 0, periodAdj = 0;
+  const periodMoves = [];
+  (db.stockMoves || []).forEach(m => {
+    if(!m || !m.at) return;
+    const match = (m.productId != null && Number(m.productId) === Number(p.id)) || ((m.product||'').trim().toLowerCase() === pNameLower);
+    if(!match) return;
+    const dt = new Date(m.at);
+    if(isNaN(dt.getTime())) return;
+    const qVal = Number(m.qty || 0);
+    if(dt > toDate) afterNet += qVal;
+    else if(dt >= fromDate && dt <= toDate){
+      periodNet += qVal;
+      if(m.type === 'in') periodIn += qVal;
+      else if(m.type === 'sale') periodOut += Math.abs(qVal);
+      else if(m.type === 'adjust') periodAdj += qVal;
+      periodMoves.push(m);
+    }
+  });
+  periodMoves.sort((a, b) => new Date(b.at) - new Date(a.at));
+
+  const endStock = nowStock - afterNet;
+  const startStock = endStock - periodNet;
+  const rawActual = whActualDraft[Number(p.id)];
+  const hasActual = rawActual != null && String(rawActual).trim() !== '';
+  const actualNum = hasActual ? Number(rawActual) : null;
+  const diff = hasActual ? (actualNum - endStock) : null;
+
+  const findSaleForMove = (m) => {
+    if(m.saleId != null){
+      const byId = (db.sales || []).find(s => Number(s.id) === Number(m.saleId));
+      if(byId) return byId;
+    }
+    const mTime = new Date(m.at).getTime();
+    const mQty = Math.abs(Number(m.qty || 0));
+    let best = null, bestDiff = Infinity;
+    (db.sales || []).forEach(s => {
+      if(!s || !s.at) return;
+      const hasItem = (s.items || []).some(it => it && it.type === 'product' && ((it.id != null && Number(it.id) === Number(p.id)) || ((it.name||'').trim().toLowerCase() === pNameLower)) && (!mQty || Number(it.qty||0) === mQty));
+      if(!hasItem) return;
+      const diffMs = Math.abs(new Date(s.at).getTime() - mTime);
+      if(diffMs <= 120000 && diffMs < bestDiff){ best = s; bestDiff = diffMs; }
+    });
+    return best;
+  };
+  const findReqForMove = (m) => {
+    if(m.reqId != null){
+      const byId = (db.stockImportRequests || []).find(r => Number(r.id) === Number(m.reqId));
+      if(byId) return byId;
+    }
+    const codeMatch = m.reqCode || (String(m.note || '').match(/\b(PN\d+)\b/i) || [])[1];
+    if(codeMatch){
+      return (db.stockImportRequests || []).find(r => String(r.code||'').toUpperCase() === String(codeMatch).toUpperCase()) || null;
+    }
+    return null;
+  };
+
+  const rowsHtml = periodMoves.length ? periodMoves.map(m => {
+    const typeCfg = m.type === 'in'
+      ? { lbl: 'Nhập kho', bg: '#E4F4E9', col: '#1F6F58' }
+      : m.type === 'sale'
+      ? { lbl: 'Xuất bán', bg: '#EEF2FF', col: '#3730A3' }
+      : m.type === 'adjust'
+      ? { lbl: 'Kiểm kho', bg: '#FFF4E5', col: '#9A6312' }
+      : { lbl: 'Hoàn kho', bg: '#F4ECE3', col: '#7D5632' };
+    const qVal = Number(m.qty || 0);
+    const qStr = qVal > 0 ? `+${qVal}` : String(qVal);
+    const flow = (m.beforeStock != null && m.afterStock != null) ? `${m.beforeStock} → <b>${m.afterStock}</b>` : '—';
+
+    let docHtml = '';
+    if(m.type === 'sale'){
+      const matchedSale = findSaleForMove(m);
+      if(matchedSale){
+        const sc = saleCode(matchedSale);
+        docHtml = `<button type="button" class="secondary" style="padding:2px 9px;font-size:12px;font-weight:700;color:var(--gold);" onclick="openSaleDetailModal(${matchedSale.id}, null, ${p.id})">${esc(sc)}</button> <span class="small">${esc(matchedSale.customer || 'Khách lẻ')}</span>`;
+      } else if(m.saleCode){
+        docHtml = `<b>${esc(m.saleCode)}</b>${m.customer ? ` · <span class="small">${esc(m.customer)}</span>` : ''}`;
+      }
+    } else if(m.type === 'in'){
+      const matchedReq = findReqForMove(m);
+      if(matchedReq){
+        const rawNote = String(m.note || '').replace(new RegExp('^Duyệt\\s*' + matchedReq.code + '\\s*·?\\s*', 'i'), '').trim();
+        docHtml = `<button type="button" class="secondary" style="padding:2px 9px;font-size:12px;font-weight:700;color:#1F6F58;" onclick="openWhImportDetailModal(${matchedReq.id}, ${p.id})">${esc(matchedReq.code)}</button>${rawNote ? ` <span class="small muted">· ${esc(rawNote)}</span>` : ''}`;
+      }
+    }
+    if(!docHtml) docHtml = `<span class="small muted">${esc(m.note || '—')}</span>`;
+
+    return `<tr>
+      <td style="white-space:nowrap;" class="small">${date(m.at)}</td>
+      <td><span class="tag" style="background:${typeCfg.bg};color:${typeCfg.col};">${typeCfg.lbl}</span></td>
+      <td style="font-weight:700;text-align:center;" class="${qVal>=0?'good':'bad'}">${qStr}</td>
+      <td style="white-space:nowrap;text-align:center;">${flow}</td>
+      <td>${esc(m.by||'')}${m.approvedBy?`<div class="small muted">Duyệt: ${esc(m.approvedBy)}</div>`:''}</td>
+      <td>${docHtml}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="6" class="muted" style="text-align:center;padding:18px;">Không có giao dịch nhập/xuất nào trong khoảng thời gian này.</td></tr>';
+
+  modal(`Đối soát tồn kho — ${esc(p.name)}`, `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:#FAF6F0;border:1px solid #EADFD5;border-radius:10px;padding:10px 14px;margin-bottom:12px;">
+      <div><div class="small muted">Kỳ đối soát</div><b>${esc(label)}</b></div>
+      <div><div class="small muted">Tồn đầu kỳ</div><b>${startStock}</b></div>
+      <div><div class="small muted">Tổng nhập</div><b class="good">+${periodIn}</b></div>
+      <div><div class="small muted">Tổng bán</div><b style="color:#9A6312;">-${periodOut}</b></div>
+      <div><div class="small muted">Tồn cuối hệ thống</div><b>${endStock}</b></div>
+      <div><div class="small muted">Tồn thực tế / Lệch</div><b class="${diff!==null&&diff!==0?'bad':'good'}">${hasActual ? `${actualNum} (${diff>0?'+'+diff:diff})` : 'Chưa nhập'}</b></div>
+    </div>
+    <div style="max-height:360px;overflow:auto;">
+      <table class="cust-sales-detail-table" style="min-width:660px;">
+        <thead>
+          <tr>
+            <th>Thời gian</th>
+            <th>Loại</th>
+            <th style="text-align:center;">Số lượng</th>
+            <th style="text-align:center;">Tồn trước → sau</th>
+            <th>Người thực hiện</th>
+            <th>Ghi chú / Chứng từ</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
+      ${canEdit && hasActual && diff !== 0 ? `<button type="button" onclick="applyWhActualAdjust(${p.id}, ${actualNum})">✓ Chốt tồn hiện tại thành ${actualNum}</button>` : ''}
+      <button type="button" class="secondary" onclick="closeModal()">Đóng</button>
+    </div>
+  `, 'Đóng', false);
+  const mEl = $('#modalRoot .modal');
+  if(mEl) mEl.style.width = 'min(860px, 95vw)';
+  const act = $('#modalForm .actions');
+  if(act) act.style.display = 'none';
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
+
+function openWhImportDetailModal(rid, returnWhProdId){
+  const req = (db.stockImportRequests || []).find(r => Number(r.id) === Number(rid));
+  if(!req) return alert('Không tìm thấy phiếu nhập kho.');
+  const stLbl = req.status === 'approved' ? 'Đã duyệt' : (req.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt');
+  const stCol = req.status === 'approved' ? '#1F6F58' : (req.status === 'rejected' ? '#B84A4D' : '#8E653E');
+  const rows = (req.items || []).map((it, idx) => `<tr>
+    <td class="muted small" style="text-align:center;">${idx + 1}</td>
+    <td style="font-weight:600;">${esc(it.name)}${it.sku ? `<div class="small muted">Mã: ${esc(it.sku)}</div>` : ''}</td>
+    <td style="text-align:center;font-weight:700;" class="good">+${Number(it.qty || 1)} ${esc(it.unit || '')}</td>
+    <td style="text-align:center;" class="muted">${it.snapshotStock != null ? Number(it.snapshotStock) : '—'}</td>
+  </tr>`).join('');
+
+  modal(`Chi tiết phiếu nhập — ${esc(req.code)}`, `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;background:#FAF6F0;border:1px solid #EADFD5;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+      <div><div class="small muted">Người đề xuất</div><b>${esc(req.by || '—')}</b><div class="small muted">${date(req.at)}</div></div>
+      <div><div class="small muted">Trạng thái</div><b style="color:${stCol};">${stLbl}</b>${req.approvedBy ? `<div class="small muted">${req.status==='approved'?'Duyệt':'Từ chối'}: ${esc(req.approvedBy)} (${date(req.approvedAt)})</div>` : ''}</div>
+      <div><div class="small muted">Ghi chú</div><b>${esc(req.note || '—')}</b>${req.rejectedReason ? `<div class="small bad">Lý do: ${esc(req.rejectedReason)}</div>` : ''}</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="cust-sales-detail-table" style="min-width:520px;">
+        <thead>
+          <tr>
+            <th style="width:48px;text-align:center;">STT</th>
+            <th>Sản phẩm</th>
+            <th style="text-align:center;">Số lượng nhập</th>
+            <th style="text-align:center;">Tồn lúc tạo phiếu</th>
+          </tr>
+        </thead>
+        <tbody>${rows || '<tr><td colspan="4" class="muted" style="text-align:center;">Không có sản phẩm</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      ${returnWhProdId ? `<button type="button" class="secondary" onclick="openWhReconcileDetailModal(${Number(returnWhProdId)})">← Quay lại đối soát</button>` : ''}
+      <button type="button" class="secondary" onclick="closeModal()">Đóng</button>
+    </div>
+  `, 'Đóng', false);
+  const mEl = $('#modalRoot .modal');
+  if(mEl) mEl.style.width = 'min(700px, 95vw)';
+  const act = $('#modalForm .actions');
+  if(act) act.style.display = 'none';
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
+
+function applyWhActualAdjust(pid, actualNum){
+  if(!['owner','manager'].includes(user.role) && user.username !== 'admin') return;
+  const p = db.products.find(z => Number(z.id) === Number(pid));
+  if(!p) return;
+  const cur = Number(p.stock || 0);
+  const actual = Math.max(0, Math.round(Number(actualNum) || 0));
+  const diff = actual - cur;
+  if(diff === 0){ closeModal(); return; }
+  if(!confirm(`Cập nhật tồn hiện tại của "${p.name}" từ ${cur} thành ${actual} (${diff>0?'+'+diff:diff})?`)) return;
+  if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+  p.stock = actual;
+  db.stockMoves.push({
+    id: id(), at: today(), productId: p.id, product: p.name, type: 'adjust', qty: diff,
+    beforeStock: cur, afterStock: actual, note: 'Đối soát & chốt kiểm kho', by: user.name
+  });
   save();
+  closeModal();
   productsAndServicesPage();
-  if(missing.length) alert(`Đã duyệt phiếu ${req.code}, nhưng không tìm thấy sản phẩm: ${missing.join(', ')}`);
-  else alert(`Đã duyệt và cộng tồn kho cho phiếu ${req.code}.`);
 }
 
 function rejectWhRequest(rid){
@@ -3209,6 +3695,20 @@ function rejectWhRequest(rid){
     req.approvedAt = today();
     req.approvedBy = user.name;
   });
+}
+
+function deleteWhRequest(rid){
+  if(!['owner','manager'].includes(user.role) && user.username !== 'admin') return alert('Bạn không có quyền xóa phiếu nhập kho.');
+  if(!Array.isArray(db.stockImportRequests)) return;
+  const req = db.stockImportRequests.find(r => Number(r.id) === Number(rid));
+  if(!req) return;
+  const msg = req.status === 'approved'
+    ? `Phiếu ${req.code} đã được duyệt và cộng tồn kho trước đó.\nXóa phiếu này chỉ xóa bản ghi hiển thị (không trừ lại tồn kho). Bạn chắc chắn muốn xóa?`
+    : `Bạn chắc chắn muốn xóa phiếu nhập ${req.code}?`;
+  if(!confirm(msg)) return;
+  db.stockImportRequests = db.stockImportRequests.filter(r => Number(r.id) !== Number(rid));
+  save();
+  productsAndServicesPage();
 }
 
 function openWhAdjustModal(pid){
@@ -3239,8 +3739,8 @@ function warehouseTabBody(canEdit){
   const subTabs = [
     ['import', 'Phiếu nhập hàng'],
     ['approvals', `Phiếu chờ duyệt${pendingReqs.length ? ` (${pendingReqs.length})` : ''}`],
-    ['reconcile', 'Đối soát tồn kho'],
-    ['history', 'Lịch sử nhập / xuất']
+    ['history', 'Lịch sử nhập / xuất'],
+    ['reconcile', 'Đối soát tồn kho']
   ];
 
   const subBar = `<div class="ps-pills-bar" style="margin-bottom:10px !important;">
@@ -3303,7 +3803,10 @@ function warehouseTabBody(canEdit){
         <div style="flex:1 1 auto;overflow-y:auto;">${cartRows}</div>
         <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;">
           <div class="field" style="margin-top:0;"><label>Ghi chú / Nhà cung cấp</label><input id="whNoteInp" value="${esc(whImportNote)}" oninput="whImportNote=this.value" placeholder="VD: Nhập lô mới từ hãng / bổ sung kệ..."></div>
-          <button type="button" style="width:100%;margin-top:10px;" onclick="submitWhImport()">${canEdit ? '✓ Xác nhận nhập kho' : '📤 Gửi phiếu chờ Chủ Spa duyệt'}</button>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <button type="button" style="flex:1;" onclick="submitWhImport(false)">${canEdit ? '✓ Xác nhận nhập kho' : '📤 Gửi phiếu chờ Chủ Spa duyệt'}</button>
+            ${canEdit ? `<button type="button" class="secondary" onclick="submitWhImport(true)">Lưu phiếu chờ duyệt</button>` : ''}
+          </div>
         </div>
       </div>
     </div>`;
@@ -3332,116 +3835,356 @@ function warehouseTabBody(canEdit){
         <ul style="margin:8px 0 6px;padding-left:18px;font-size:13px;">${itemsHtml}</ul>
         ${r.note ? `<div class="small muted">Ghi chú: ${esc(r.note)}</div>` : ''}
         ${r.status !== 'pending' && r.approvedBy ? `<div class="small muted" style="margin-top:4px;">${r.status==='approved'?'Duyệt':'Từ chối'} bởi: <b>${esc(r.approvedBy)}</b> (${date(r.approvedAt)})${r.rejectedReason ? ' · Lý do: ' + esc(r.rejectedReason) : ''}</div>` : ''}
-        ${r.status === 'pending' && canEdit ? `<div style="display:flex;gap:8px;margin-top:10px;">
-          <button type="button" onclick="approveWhRequest(${r.id})">✓ Duyệt nhập kho</button>
-          <button type="button" class="danger" onclick="rejectWhRequest(${r.id})">✕ Từ chối</button>
+        ${canEdit ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+          ${r.status === 'pending' ? `<button type="button" onclick="approveWhRequest(${r.id})">✓ Duyệt nhập kho</button>
+          <button type="button" class="secondary" onclick="editWhRequestModal(${r.id})">✎ Sửa</button>
+          <button type="button" class="danger" onclick="rejectWhRequest(${r.id})">✕ Từ chối</button>` : ''}
+          <button type="button" class="danger" style="margin-left:auto;" onclick="deleteWhRequest(${r.id})">🗑 Xóa</button>
         </div>` : ''}
       </div>`;
     }).join('') : '<p class="empty">Chưa có phiếu đề xuất nhập kho nào.</p>';
     inner = `<div class="tablewrap" style="padding:14px;flex:1 1 auto;overflow:auto;">${cards}</div>`;
   } else if(whSubTab === 'reconcile'){
-    const fromD = whRecFrom ? new Date(whRecFrom + 'T00:00:00') : null;
-    const toD = whRecTo ? new Date(whRecTo + 'T23:59:59') : null;
-    const inMap = {}, soldMap = {};
-    (db.stockMoves || []).forEach(m => {
-      const dt = new Date(m.at);
-      if(fromD && dt < fromD) return;
-      if(toD && dt > toD) return;
-      const key = m.productId ? ('id_' + m.productId) : ('nm_' + String(m.product||'').trim().toLowerCase());
-      if(m.type === 'in') inMap[key] = (inMap[key] || 0) + Number(m.qty || 0);
-      else if(m.type === 'sale') soldMap[key] = (soldMap[key] || 0) + Math.abs(Number(m.qty || 0));
-    });
+    const { fromDate, toDate, fromStr, toStr, label } = whGetPeriodRange();
+    const groups = [...(db.productGroups || [])];
+    db.products.forEach(p => { const c = (p.category || 'Khác').trim(); if (!groups.includes(c)) groups.push(c); });
+    const rank = g => { const idx = groups.indexOf((g || 'Khác').trim()); return idx === -1 ? 9999 : idx; };
     const q = vnNorm((whRecSearchQ || '').trim());
-    const prods = db.products.filter(p => p.active !== false).filter(p => {
-      const st = Number(p.stock||0);
-      const min = Number(p.min||0);
-      if(whRecStatus === 'out' && st > 0) return false;
-      if(whRecStatus === 'low' && (st <= 0 || st > min)) return false;
-      if(whRecStatus === 'ok' && st <= min) return false;
-      if(!q) return true;
-      return vnNorm(p.name||'').includes(q) || vnNorm(p.sku||'').includes(q) || vnNorm(p.category||'').includes(q);
+
+    const activeProdsAll = db.products
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item: p }) => p.active !== false)
+      .sort((a, b) => rank(a.item.category) - rank(b.item.category) || a.idx - b.idx)
+      .map(x => x.item);
+
+    const activeProdByName = {};
+    activeProdsAll.forEach(p => { activeProdByName[(p.name || '').trim().toLowerCase()] = p; });
+
+    const movesByProd = {};
+    (db.stockMoves || []).forEach(m => {
+      if(!m || !m.at) return;
+      const pid = m.productId != null ? Number(m.productId) : (activeProdByName[(m.product||'').trim().toLowerCase()] ? Number(activeProdByName[(m.product||'').trim().toLowerCase()].id) : null);
+      if(pid == null) return;
+      if(!movesByProd[pid]) movesByProd[pid] = [];
+      movesByProd[pid].push(m);
     });
-    const rows = prods.map((p, idx) => {
-      const idKey = 'id_' + p.id;
-      const nmKey = 'nm_' + String(p.name||'').trim().toLowerCase();
-      const totIn = (inMap[idKey] || 0) + (inMap[idKey] ? 0 : (inMap[nmKey] || 0));
-      const totSold = (soldMap[idKey] || 0) + (soldMap[idKey] ? 0 : (soldMap[nmKey] || 0));
-      const st = Number(p.stock || 0);
+
+    const prods = activeProdsAll.filter(p => {
+      if(!q) return true;
+      const grp = (p.category || 'Khác').trim();
+      return vnNorm((p.name||'') + ' ' + (p.sku||'') + ' ' + grp).includes(q);
+    });
+
+    const prodStats = prods.map(p => {
+      const pid = Number(p.id);
+      const nowStock = Number(p.stock || 0);
+      let afterNet = 0;
+      (movesByProd[pid] || []).forEach(m => {
+        const dt = new Date(m.at);
+        if(!isNaN(dt.getTime()) && dt > toDate) afterNet += Number(m.qty || 0);
+      });
+      const endStock = nowStock - afterNet;
+      const rawDraft = whActualDraft[pid];
+      const hasActual = rawDraft != null && String(rawDraft).trim() !== '';
+      const actualNum = hasActual ? Number(rawDraft) : null;
+      const diff = hasActual ? (actualNum - endStock) : null;
+      return { p, pid, endStock, rawDraft: rawDraft ?? '', hasActual, diff };
+    });
+
+    const filteredStats = whRecOnlyDiff
+      ? prodStats.filter(x => x.hasActual && x.diff !== 0)
+      : prodStats;
+
+    const rowsHtml = filteredStats.map(({ p, pid, endStock, rawDraft, hasActual, diff }, sttIdx) => {
       const min = Number(p.min || 0);
-      const stBadge = st <= 0
-        ? '<span class="tag" style="background:#FBE8E8;color:#B84A4D;">Hết hàng</span>'
-        : st <= min
-        ? '<span class="tag" style="background:#FFF4E5;color:#9A6312;">Sắp hết</span>'
-        : '<span class="tag" style="background:#E4F4E9;color:#1F6F58;">Đủ hàng</span>';
+      let diffStyle = 'text-align:center;color:var(--muted);';
+      let diffHtml = '—';
+      if(hasActual){
+        if(diff === 0){
+          diffStyle = 'text-align:center;color:#1F6F58;font-weight:700;';
+          diffHtml = '0 (Khớp)';
+        } else {
+          diffStyle = 'text-align:center;background:#FDECEC;color:#B84A4D;font-weight:700;';
+          const dStr = diff > 0 ? `+${diff}` : String(diff);
+          diffHtml = `<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+            <span>${dStr}</span>
+            <button type="button" class="danger" style="padding:4px 10px;font-size:12px;" onclick="openWhReconcileDetailModal(${pid})">Đối soát</button>
+          </div>`;
+        }
+      }
       return `<tr>
-        <td class="muted small" style="text-align:center;">${idx+1}</td>
-        <td><div style="font-weight:600;">${esc(p.name)}</div>${p.sku?`<div class="small muted">Mã: ${esc(p.sku)}</div>`:''}</td>
-        <td><span class="tag" style="background:#F3EAE0;color:#7C5838;">${esc(p.category||'Khác')}</span></td>
-        <td class="good" style="font-weight:600;">+${totIn} ${esc(p.unit||'')}</td>
-        <td style="font-weight:600;color:#9A6312;">-${totSold} ${esc(p.unit||'')}</td>
-        <td style="font-weight:700;" class="${st<=min?'bad':''}">${st} ${esc(p.unit||'')}</td>
-        <td>${stBadge}</td>
-        ${canEdit ? `<td><button type="button" class="secondary" onclick="openWhAdjustModal(${p.id})">Kiểm kho</button></td>` : ''}
+        <td class="muted small" style="text-align:center;width:48px;">${sttIdx + 1}</td>
+        <td>
+          <div style="font-weight:600;color:var(--ink);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(p.name)}">${esc(p.name)}</div>
+          ${p.sku?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Mã: ${esc(p.sku)}</div>`:''}
+        </td>
+        <td><span class="tag" style="background:#F3EAE0;color:#7C5838;">${esc(p.category || 'Khác')}</span></td>
+        <td style="text-align:center;font-weight:700;" class="${endStock<=min?'bad':''}">${endStock}</td>
+        <td style="text-align:center;" onclick="event.stopPropagation()">
+          <input type="number" min="0" step="1" value="${esc(rawDraft)}" placeholder="Nhập SL..." oninput="setWhActualCount(${pid}, this.value, ${endStock})" style="width:100px;height:32px;padding:4px 8px;text-align:center;margin:0 auto;display:block;">
+        </td>
+        <td id="whDiffCell_${pid}" style="${diffStyle}">${diffHtml}</td>
       </tr>`;
     }).join('');
+
+    const periodBtns = [['day','Ngày'],['week','Tuần'],['month','Tháng'],['custom','Tùy chọn']].map(([k, lbl]) =>
+      `<button type="button" class="ps-pill-btn ${whHistPeriod===k?'active':''}" onclick="whHistPeriod='${k}';if(whHistPeriod==='custom'&&!whHistFrom){whHistFrom='${fromStr}';whHistTo='${toStr}';}productsAndServicesPage()">${lbl}</button>`
+    ).join('');
+
+    const diffCount = prodStats.filter(x => x.hasActual && x.diff !== 0).length;
+
     inner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
-      <input id="whRecSearchInp" placeholder="Tìm sản phẩm / mã SKU..." value="${esc(whRecSearchQ)}" oninput="whRecSearchQ=this.value;window._keepWhRecSearch=true;productsAndServicesPage()" style="width:220px;">
-      <select style="width:auto;" onchange="whRecStatus=this.value;productsAndServicesPage()">
-        <option value="all" ${whRecStatus==='all'?'selected':''}>Tất cả tồn kho</option>
-        <option value="out" ${whRecStatus==='out'?'selected':''}>Hết hàng (= 0)</option>
-        <option value="low" ${whRecStatus==='low'?'selected':''}>Sắp hết (≤ mức tối thiểu)</option>
-        <option value="ok" ${whRecStatus==='ok'?'selected':''}>Đủ hàng</option>
-      </select>
-      <span class="small muted">Từ:</span><input type="date" value="${whRecFrom}" onchange="whRecFrom=this.value;productsAndServicesPage()" style="width:auto;">
-      <span class="small muted">Đến:</span><input type="date" value="${whRecTo}" onchange="whRecTo=this.value;productsAndServicesPage()" style="width:auto;">
+      <input id="whRecSearchInp" placeholder="Tìm sản phẩm / mã SKU..." value="${esc(whRecSearchQ)}" oninput="whRecSearchQ=this.value;window._keepWhRecSearch=true;productsAndServicesPage()" style="width:210px;">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        ${periodBtns}
+        <button type="button" class="ps-pill-btn ${whRecOnlyDiff?'active':''}" onclick="whRecOnlyDiff=!whRecOnlyDiff;productsAndServicesPage()">Có chênh lệch${diffCount ? ` (${diffCount})` : ''}</button>
+      </div>
+      ${whHistPeriod !== 'custom' ? `<div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="secondary" style="padding:5px 10px;" onclick="whShiftPeriod(-1)">‹</button>
+        <span style="font-weight:600;font-size:13px;min-width:130px;text-align:center;">${esc(label)}</span>
+        <button type="button" class="secondary" style="padding:5px 10px;" onclick="whShiftPeriod(1)">›</button>
+      </div>` : `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span class="small muted">Từ:</span><input type="date" value="${esc(whHistFrom || fromStr)}" onchange="whHistFrom=this.value;productsAndServicesPage()" style="width:auto;">
+        <span class="small muted">Đến:</span><input type="date" value="${esc(whHistTo || toStr)}" onchange="whHistTo=this.value;productsAndServicesPage()" style="width:auto;">
+      </div>`}
     </div>
-    <div class="tablewrap ps-list-wrap" style="flex:1 1 auto;overflow:auto;">
-      <table class="ps-table" style="min-width:820px;">
-        <thead><tr><th style="width:48px;text-align:center;">STT</th><th>Sản phẩm</th><th>Nhóm</th><th>Đã nhập</th><th>Đã bán</th><th>Tồn hiện tại</th><th>Trạng thái</th>${canEdit?'<th>Thao tác</th>':''}</tr></thead>
-        <tbody>${rows || `<tr><td colspan="${canEdit?8:7}" class="muted" style="text-align:center;padding:20px;">Không có sản phẩm phù hợp.</td></tr>`}</tbody>
+    <div class="ps-list-wrap tablewrap">
+      <table class="ps-table wh-hist-table" style="min-width:980px;">
+        <colgroup>
+          <col style="width:48px;">
+          <col style="width:450px;">
+          <col style="width:190px;">
+          <col>
+          <col>
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">STT</th>
+            <th>Tên sản phẩm</th>
+            <th>Nhóm</th>
+            <th style="text-align:center;">Tồn cuối</th>
+            <th style="text-align:center;">Tồn thực tế</th>
+            <th style="text-align:center;">Chênh lệch</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml || '<tr><td colspan="6" class="empty">Không có sản phẩm phù hợp.</td></tr>'}</tbody>
       </table>
     </div>`;
   } else {
+    const { fromDate, toDate, fromStr, toStr, label } = whGetPeriodRange();
+    const groups = [...(db.productGroups || [])];
+    db.products.forEach(p => { const c = (p.category || 'Khác').trim(); if (!groups.includes(c)) groups.push(c); });
+    const rank = g => { const idx = groups.indexOf((g || 'Khác').trim()); return idx === -1 ? 9999 : idx; };
     const q = vnNorm((whHistSearchQ || '').trim());
-    const moves = (db.stockMoves || []).slice().reverse().filter(m => {
-      if(whHistType !== 'all' && m.type !== whHistType) return false;
+
+    // Sản phẩm đang hoạt động (ẩn sản phẩm Block), giữ đúng thứ tự tab Sản phẩm
+    const activeProdsAll = db.products
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item: p }) => p.active !== false)
+      .sort((a, b) => rank(a.item.category) - rank(b.item.category) || a.idx - b.idx)
+      .map(x => x.item);
+
+    const activeProdIdSet = new Set(activeProdsAll.map(p => Number(p.id)));
+    const activeProdByName = {};
+    activeProdsAll.forEach(p => { activeProdByName[(p.name || '').trim().toLowerCase()] = p; });
+
+    const prods = activeProdsAll.filter(p => {
       if(!q) return true;
-      return vnNorm(m.product||'').includes(q) || vnNorm(m.by||'').includes(q) || vnNorm(m.note||'').includes(q);
+      const grp = (p.category || 'Khác').trim();
+      return vnNorm((p.name||'') + ' ' + (p.sku||'') + ' ' + grp).includes(q);
     });
-    const rows = moves.map(m => {
-      const typeCfg = m.type === 'in'
-        ? { lbl: 'Nhập kho', bg: '#E4F4E9', col: '#1F6F58' }
-        : m.type === 'sale'
-        ? { lbl: 'Bán hàng', bg: '#EEF2FF', col: '#3730A3' }
-        : m.type === 'adjust'
-        ? { lbl: 'Kiểm kho', bg: '#FFF4E5', col: '#9A6312' }
-        : { lbl: 'Hoàn kho', bg: '#F4ECE3', col: '#7D5632' };
-      const qNum = Number(m.qty || 0);
-      const qStr = qNum > 0 ? `+${qNum}` : String(qNum);
-      const stockFlow = (m.beforeStock != null && m.afterStock != null) ? `${m.beforeStock} → <b>${m.afterStock}</b>` : '—';
+
+    // Gom các cột Bán (Mã KH) trong khoảng thời gian đang chọn
+    const custColsMap = new Map();
+    const resolveCustMeta = (cId, cName) => {
+      let cObj = null;
+      if(cId != null && cId !== '') cObj = db.customers.find(c => Number(c.id) === Number(cId));
+      if(!cObj && cName) cObj = db.customers.find(c => (c.name||'').trim().toLowerCase() === String(cName).trim().toLowerCase());
+      if(cObj){
+        const code = cObj.code || ('KH-' + String(cObj.id).padStart(5, '0'));
+        return { key: 'c_' + cObj.id, code, name: cObj.name || code };
+      }
+      const nm = String(cName || '').trim() || 'Khách lẻ';
+      return { key: 'g_' + nm.toLowerCase(), code: nm === 'Khách lẻ' ? 'Khách lẻ' : nm, name: nm };
+    };
+    const addSaleToCust = (cId, cName, pid, qty) => {
+      if(!qty || qty <= 0) return;
+      const meta = resolveCustMeta(cId, cName);
+      let entry = custColsMap.get(meta.key);
+      if(!entry){
+        entry = { key: meta.key, code: meta.code, name: meta.name, byProd: {}, total: 0 };
+        custColsMap.set(meta.key, entry);
+      }
+      entry.byProd[pid] = (entry.byProd[pid] || 0) + qty;
+      entry.total += qty;
+    };
+
+    (db.sales || []).forEach(s => {
+      if(!s || !s.at) return;
+      const dt = new Date(s.at);
+      if(isNaN(dt.getTime()) || dt < fromDate || dt > toDate) return;
+      (s.items || []).forEach(it => {
+        if(!it || it.type !== 'product') return;
+        let pid = it.id != null ? Number(it.id) : null;
+        if(pid == null || !activeProdIdSet.has(pid)){
+          const matched = activeProdByName[(it.name || '').trim().toLowerCase()];
+          if(!matched) return;
+          pid = Number(matched.id);
+        }
+        addSaleToCust(s.customerId, s.customer, pid, Number(it.qty || 1));
+      });
+    });
+    (db.giftBoxSales || []).forEach(gb => {
+      if(!gb || gb.status === 'cancelled' || !gb.at) return;
+      const dt = new Date(gb.at);
+      if(isNaN(dt.getTime()) || dt < fromDate || dt > toDate) return;
+      (gb.items || []).forEach(it => {
+        if(!it) return;
+        let pid = it.productId != null ? Number(it.productId) : (it.id != null ? Number(it.id) : null);
+        if(pid == null || !activeProdIdSet.has(pid)){
+          const matched = activeProdByName[(it.name || '').trim().toLowerCase()];
+          if(!matched) return;
+          pid = Number(matched.id);
+        }
+        addSaleToCust(gb.customerId, gb.customerName || gb.customer, pid, Number(it.qty || 1));
+      });
+    });
+
+    const custCols = [...custColsMap.values()].filter(c => c.total > 0);
+
+    // Tính Tồn đầu, Nhập, Kiểm kho, Tồn cuối cho từng sản phẩm theo khoảng thời gian
+    const movesByProd = {};
+    (db.stockMoves || []).forEach(m => {
+      if(!m || !m.at) return;
+      const pid = m.productId != null ? Number(m.productId) : (activeProdByName[(m.product||'').trim().toLowerCase()] ? Number(activeProdByName[(m.product||'').trim().toLowerCase()].id) : null);
+      if(pid == null) return;
+      if(!movesByProd[pid]) movesByProd[pid] = [];
+      movesByProd[pid].push(m);
+    });
+
+    let hasAdjustInPeriod = false;
+    const prodStats = prods.map(p => {
+      const pid = Number(p.id);
+      const nowStock = Number(p.stock || 0);
+      let afterNet = 0, periodNet = 0, periodIn = 0, periodAdj = 0;
+      (movesByProd[pid] || []).forEach(m => {
+        const dt = new Date(m.at);
+        if(isNaN(dt.getTime())) return;
+        const qVal = Number(m.qty || 0);
+        if(dt > toDate){
+          afterNet += qVal;
+        } else if(dt >= fromDate && dt <= toDate){
+          periodNet += qVal;
+          if(m.type === 'in') periodIn += qVal;
+          else if(m.type === 'adjust') periodAdj += qVal;
+        }
+      });
+      if(periodAdj !== 0) hasAdjustInPeriod = true;
+      const endStock = nowStock - afterNet;
+      const startStock = endStock - periodNet;
+      return { p, pid, startStock, periodIn, periodAdj, endStock };
+    });
+
+    const filteredStats = whHistOnlyActive
+      ? prodStats.filter(({ pid, periodIn }) => periodIn > 0 || custCols.some(c => Number(c.byProd[pid] || 0) > 0))
+      : prodStats;
+
+    let sumStart = 0, sumIn = 0, sumAdj = 0, sumEnd = 0;
+    const sumCust = {};
+    custCols.forEach(c => { sumCust[c.key] = 0; });
+
+    const rowsHtml = filteredStats.map(({ p, pid, startStock, periodIn, periodAdj, endStock }, sttIdx) => {
+      sumStart += startStock;
+      sumIn += periodIn;
+      sumAdj += periodAdj;
+      sumEnd += endStock;
+      const custCells = custCols.map(c => {
+        const qSold = Number(c.byProd[pid] || 0);
+        sumCust[c.key] += qSold;
+        return `<td style="text-align:center;font-weight:${qSold>0?'600':'400'};color:${qSold>0?'#9A6312':'var(--muted)'};">${qSold > 0 ? qSold : '—'}</td>`;
+      }).join('');
+      const min = Number(p.min || 0);
       return `<tr>
-        <td style="white-space:nowrap;" class="small">${date(m.at)}</td>
-        <td><span class="tag" style="background:${typeCfg.bg};color:${typeCfg.col};">${typeCfg.lbl}</span></td>
-        <td style="font-weight:600;">${esc(m.product||'')}</td>
-        <td style="font-weight:700;" class="${qNum>=0?'good':'bad'}">${qStr}</td>
-        <td style="white-space:nowrap;">${stockFlow}</td>
-        <td>${esc(m.by||'')}${m.approvedBy?`<div class="small muted">Duyệt: ${esc(m.approvedBy)}</div>`:''}</td>
-        <td class="small muted">${esc(m.note||'—')}</td>
+        <td class="muted small" style="text-align:center;width:48px;">${sttIdx + 1}</td>
+        <td>
+          <div style="font-weight:600;color:var(--ink);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(p.name)}">${esc(p.name)}</div>
+          ${p.sku?`<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Mã: ${esc(p.sku)}</div>`:''}
+        </td>
+        <td><span class="tag" style="background:#F3EAE0;color:#7C5838;">${esc(p.category || 'Khác')}</span></td>
+        <td style="text-align:center;font-weight:600;">${startStock}</td>
+        <td style="text-align:center;font-weight:${periodIn>0?'700':'400'};" class="${periodIn>0?'good':'muted'}">${periodIn > 0 ? '+' + periodIn : '—'}</td>
+        ${custCells}
+        ${hasAdjustInPeriod ? `<td style="text-align:center;color:${periodAdj!==0?'#9A6312':'var(--muted)'};">${periodAdj !== 0 ? (periodAdj > 0 ? '+' + periodAdj : periodAdj) : '—'}</td>` : ''}
+        <td style="text-align:center;font-weight:700;" class="${endStock<=min?'bad':''}">${endStock}</td>
       </tr>`;
     }).join('');
-    inner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <input id="whHistSearchInp" placeholder="Tìm sản phẩm, nhân viên, ghi chú..." value="${esc(whHistSearchQ)}" oninput="whHistSearchQ=this.value;window._keepWhHistSearch=true;productsAndServicesPage()" style="width:240px;">
-      <select style="width:auto;" onchange="whHistType=this.value;productsAndServicesPage()">
-        <option value="all" ${whHistType==='all'?'selected':''}>Tất cả biến động</option>
-        <option value="in" ${whHistType==='in'?'selected':''}>Nhập kho (+)</option>
-        <option value="sale" ${whHistType==='sale'?'selected':''}>Bán hàng (-)</option>
-        <option value="adjust" ${whHistType==='adjust'?'selected':''}>Kiểm kho</option>
-      </select>
+
+    const custHeaders = custCols.map(c => `<th style="text-align:center;line-height:1.25;white-space:nowrap;">
+      <div>Bán</div>
+      <div style="font-size:11.5px;font-weight:600;">(${esc(c.code)})</div>
+    </th>`).join('');
+
+    const totalRow = filteredStats.length ? `<tr class="wh-total-row" style="background:#FAF5EE;font-weight:700;border-top:2px solid #E2D3C3;">
+      <td style="text-align:center;"></td>
+      <td style="text-align:right;color:var(--ink);">Tổng cộng (${filteredStats.length} SP)</td>
+      <td></td>
+      <td style="text-align:center;">${sumStart}</td>
+      <td style="text-align:center;" class="good">${sumIn > 0 ? '+' + sumIn : '0'}</td>
+      ${custCols.map(c => `<td style="text-align:center;color:#9A6312;">${sumCust[c.key] || 0}</td>`).join('')}
+      ${hasAdjustInPeriod ? `<td style="text-align:center;color:#9A6312;">${sumAdj > 0 ? '+' + sumAdj : sumAdj}</td>` : ''}
+      <td style="text-align:center;color:var(--gold);">${sumEnd}</td>
+    </tr>` : '';
+
+    const colSpanTotal = 5 + custCols.length + (hasAdjustInPeriod ? 1 : 0) + 1;
+    const periodBtns = [['day','Ngày'],['week','Tuần'],['month','Tháng'],['custom','Tùy chọn']].map(([k, lbl]) =>
+      `<button type="button" class="ps-pill-btn ${whHistPeriod===k?'active':''}" onclick="whHistPeriod='${k}';if(whHistPeriod==='custom'&&!whHistFrom){whHistFrom='${fromStr}';whHistTo='${toStr}';}productsAndServicesPage()">${lbl}</button>`
+    ).join('');
+
+    const dynColsCount = 3 + custCols.length + (hasAdjustInPeriod ? 1 : 0);
+    const tblMinW = Math.max(920, 688 + dynColsCount * 88);
+
+    inner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+      <input id="whHistSearchInp" placeholder="Tìm sản phẩm / mã SKU..." value="${esc(whHistSearchQ)}" oninput="whHistSearchQ=this.value;window._keepWhHistSearch=true;productsAndServicesPage()" style="width:210px;">
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        ${periodBtns}
+        <button type="button" class="ps-pill-btn ${whHistOnlyActive?'active':''}" onclick="whHistOnlyActive=!whHistOnlyActive;productsAndServicesPage()">Đã nhập/ bán</button>
+      </div>
+      ${whHistPeriod !== 'custom' ? `<div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="secondary" style="padding:5px 10px;" onclick="whShiftPeriod(-1)">‹</button>
+        <span style="font-weight:600;font-size:13px;min-width:130px;text-align:center;">${esc(label)}</span>
+        <button type="button" class="secondary" style="padding:5px 10px;" onclick="whShiftPeriod(1)">›</button>
+      </div>` : `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span class="small muted">Từ:</span><input type="date" value="${esc(whHistFrom || fromStr)}" onchange="whHistFrom=this.value;productsAndServicesPage()" style="width:auto;">
+        <span class="small muted">Đến:</span><input type="date" value="${esc(whHistTo || toStr)}" onchange="whHistTo=this.value;productsAndServicesPage()" style="width:auto;">
+      </div>`}
+      <span class="small muted" style="margin-left:auto;">${custCols.length ? `Có ${custCols.length} khách mua trong kỳ` : 'Chưa có đơn bán sản phẩm trong kỳ'}</span>
     </div>
-    <div class="tablewrap ps-list-wrap" style="flex:1 1 auto;overflow:auto;">
-      <table class="ps-table" style="min-width:820px;">
-        <thead><tr><th>Thời gian</th><th>Loại</th><th>Sản phẩm</th><th>Số lượng</th><th>Tồn trước → sau</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="7" class="muted" style="text-align:center;padding:20px;">Chưa có lịch sử nhập / xuất kho.</td></tr>'}</tbody>
+    <div class="ps-list-wrap tablewrap">
+      <table class="ps-table wh-hist-table" style="min-width:${tblMinW}px;">
+        <colgroup>
+          <col style="width:48px;">
+          <col style="width:450px;">
+          <col style="width:190px;">
+          <col>
+          <col>
+          ${custCols.map(() => '<col>').join('')}
+          ${hasAdjustInPeriod ? '<col>' : ''}
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">STT</th>
+            <th>Tên sản phẩm</th>
+            <th>Nhóm</th>
+            <th style="text-align:center;">Tồn đầu</th>
+            <th style="text-align:center;">Nhập</th>
+            ${custHeaders}
+            ${hasAdjustInPeriod ? '<th style="text-align:center;">Kiểm kho</th>' : ''}
+            <th style="text-align:center;">Tồn cuối</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml || `<tr><td colspan="${colSpanTotal}" class="empty">Không có sản phẩm phù hợp.</td></tr>`}${totalRow}</tbody>
       </table>
     </div>`;
   }
@@ -3486,9 +4229,9 @@ function productsAndServicesPage(){
     </div>
     ${prodTabsBar()}`;
   {const host=$('#catalogHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050 && catalogToolsHtml)host.insertAdjacentHTML('beforeend',catalogToolsHtml);}}
-  if(window._keepWhSearch){ window._keepWhSearch=false; const el=$('#whSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-  if(window._keepWhRecSearch){ window._keepWhRecSearch=false; const el=$('#whRecSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-  if(window._keepWhHistSearch){ window._keepWhHistSearch=false; const el=$('#whHistSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  if(window._keepWhSearch){ window._keepWhSearch=false; const el=$('#whSearchInp'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }
+  if(window._keepWhRecSearch){ window._keepWhRecSearch=false; const el=$('#whRecSearchInp'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }
+  if(window._keepWhHistSearch){ window._keepWhHistSearch=false; const el=$('#whHistSearchInp'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }
   if(window._psAnimateGroup){
     window._psAnimateGroup = false;
     const tb = document.querySelector('.catalog-body-wrap table.ps-table tbody');
@@ -3507,7 +4250,7 @@ function productsAndServicesPage(){
   }
   if (hadFocus) {
     const inp = $('#psSearchInput');
-    if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
+    if (inp) { inp.focus({ preventScroll: true }); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
   }
 }
 
@@ -3833,7 +4576,7 @@ function customers(){
 
   if (hadFocus) {
     const inp = $('#customerSearchInput');
-    if (inp) { inp.focus(); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
+    if (inp) { inp.focus({ preventScroll: true }); if (curPos !== null) inp.setSelectionRange(curPos, curPos); }
   }
 }
 
@@ -5526,7 +6269,7 @@ function sales(){
   if(window._keepSaleHistFocus){
     window._keepSaleHistFocus = false;
     const hi = $('#saleHistSearchInput');
-    if(hi){ hi.focus(); hi.setSelectionRange(hi.value.length, hi.value.length); }
+    if(hi){ hi.focus({ preventScroll: true }); hi.setSelectionRange(hi.value.length, hi.value.length); }
   }
 }
 
@@ -5845,6 +6588,10 @@ function checkout(){
   const saleAtISO = saleDateObj.toISOString();
   const saleDateLocal = isoLocal(saleDateObj);
 
+  const sid = id();
+  const sCode = 'HD' + sid;
+  const _cObj = customerId ? db.customers.find(c => Number(c.id) === Number(customerId)) : null;
+  const _cCode = _cObj ? (_cObj.code || ('KH-' + String(_cObj.id).padStart(5, '0'))) : '';
   const items = cart.map(x=>({ type:x.type, id:x.id, name:x.name, price:Number(x.price||0), cost:Number(x.cost||0), qty:Number(x.qty||0), discount:Number(x.discount||0), discMode:x.discMode==='pct'?'pct':'amt', discVal:Number(x.discVal||0), lineTotal:cartLineTotal(x), sessions:Number(x.sessions||1) }));
   for(const x of items){
     if(x.type==='product' && !String(x.id).startsWith('custom_')){
@@ -5852,13 +6599,17 @@ function checkout(){
       if(prod){
         const _b = Number(prod.stock||0);
         prod.stock = _b - x.qty;
-        db.stockMoves.push({id:id(),at:saleAtISO,productId:prod.id,product:x.name,type:'sale',qty:-x.qty,beforeStock:_b,afterStock:prod.stock,by:user.name});
+        db.stockMoves.push({
+          id:id(), at:saleAtISO, productId:prod.id, product:x.name, type:'sale', qty:-x.qty,
+          beforeStock:_b, afterStock:prod.stock,
+          saleId:sid, saleCode:sCode, customer, customerCode:_cCode,
+          note:`${sCode} · ${customer}`, by:user.name
+        });
       }
     }
   }
 
-  const sid = id();
-  const sale={ id:sid, code:'HD'+sid, at:saleAtISO, customer, customerId, items,
+  const sale={ id:sid, code:sCode, at:saleAtISO, customer, customerId, items,
     subtotal, discountType:discType, discountValue:discValue, discountAmt, total, prepaidUsed, paidCash, paid, debt, payMethod,
     status: debt>0 ? (paid>0?'partial':'debt') : 'paid',
     cost: items.reduce((s,x)=>s+x.cost*x.qty,0), by:user.name };
@@ -6868,7 +7619,7 @@ function giftBoxPage(){
   gbCartRender();
   if(focusId){
     const inp = $('#gbSearchInput');
-    if(inp){ inp.focus(); if(curPos !== null) inp.setSelectionRange(curPos, curPos); }
+    if(inp){ inp.focus({ preventScroll: true }); if(curPos !== null) inp.setSelectionRange(curPos, curPos); }
   }
 }
 
@@ -7214,7 +7965,7 @@ function finance(){
 
   if (finFocusId) {
     const inp = $('#' + finFocusId);
-    if (inp) { inp.focus(); if (finCurPos !== null) inp.setSelectionRange(finCurPos, finCurPos); }
+    if (inp) { inp.focus({ preventScroll: true }); if (finCurPos !== null) inp.setSelectionRange(finCurPos, finCurPos); }
   }
 }
 
@@ -7722,20 +8473,37 @@ function toggleCalendarTools(){
 }
 function calendarPage(){
   cancelWaitPopover();
+  const _hadCalDom = !!document.querySelector('.cal-layout');
+  const _resetCalScroll = !!window._calResetScroll;
+  window._calResetScroll = false;
+  if(_resetCalScroll) resetViewScroll('calendar');
+  const _mainEl = document.querySelector('.main');
+  const _contentEl = document.getElementById('content');
+  const _calGridEl = document.querySelector('.calmonth-wrap, .calweek-wrap, .calday-list, .cal-layout .tablewrap');
+  const _waitScrollEl = document.querySelector('.wait-list-scroll');
+  const _savedCalScroll = (_hadCalDom && !_resetCalScroll) ? {
+    winX: window.scrollX || document.documentElement.scrollLeft || 0,
+    winY: window.scrollY || document.documentElement.scrollTop || 0,
+    mainTop: _mainEl ? _mainEl.scrollTop : 0,
+    contentTop: _contentEl ? _contentEl.scrollTop : 0,
+    gridTop: _calGridEl ? _calGridEl.scrollTop : 0,
+    gridLeft: _calGridEl ? _calGridEl.scrollLeft : 0,
+    waitTop: _waitScrollEl ? _waitScrollEl.scrollTop : 0
+  } : null;
   const tabs=[['month','Tháng'],['week','Tuần'],['day','Ngày']];
   let navLeft='', navTitle='', navRight='';
 
   if(calView==='month'){
     const now=new Date(); now.setHours(12,0,0,0);
     const base=new Date(now.getFullYear(), now.getMonth()+calMonthOffset, 1);
-    navLeft=`<button class="secondary" onclick="calMonthOffset--;calendarPage()">← Tháng trước</button>`;
+    navLeft=`<button class="secondary" onclick="window._calResetScroll=true;calMonthOffset--;calendarPage()">← Tháng trước</button>`;
     navTitle=`Tháng ${String(base.getMonth()+1).padStart(2,'0')}/${base.getFullYear()}`;
-    navRight=`<button class="secondary" onclick="calMonthOffset++;calendarPage()">Tháng sau →</button>`;
+    navRight=`<button class="secondary" onclick="window._calResetScroll=true;calMonthOffset++;calendarPage()">Tháng sau →</button>`;
   } else if(calView==='week'){
     const mon=monday(weekOffset), sun=calDate(mon,6);
-    navLeft=`<button class="secondary" onclick="weekOffset--;calendarPage()">← Tuần trước</button>`;
+    navLeft=`<button class="secondary" onclick="window._calResetScroll=true;weekOffset--;calendarPage()">← Tuần trước</button>`;
     navTitle=`Tuần ${fmtDateVN(isoLocal(mon))} – ${fmtDateVN(sun)}`;
-    navRight=`<button class="secondary" onclick="weekOffset++;calendarPage()">Tuần sau →</button>`;
+    navRight=`<button class="secondary" onclick="window._calResetScroll=true;weekOffset++;calendarPage()">Tuần sau →</button>`;
   } else {
     const wd=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'][new Date(calDay+'T12:00:00').getDay()];
     navLeft=`<button class="secondary" onclick="calDayShift(-1)">← Ngày trước</button>`;
@@ -7744,7 +8512,7 @@ function calendarPage(){
   }
 
   const calendarToolsHtml=`<div id="calendarToolsPanel" class="calendar-tools-panel">
-    <div class="calendar-tools-row"><div>${navLeft}</div><div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="calView='${k}';calendarPage()">${l}</button>`).join('')}</div><div>${navRight}</div></div>
+    <div class="calendar-tools-row"><div>${navLeft}</div><div class="calviewtabs">${tabs.map(([k,l])=>`<button class="${calView===k?'active':''}" onclick="window._calResetScroll=true;calView='${k}';calendarPage()">${l}</button>`).join('')}</div><div>${navRight}</div></div>
   </div>`;
   const staffOpts = calStaffOptions().map(n=>`<option value="${esc(n)}" ${calFilterStaff===n?'selected':''}>${esc(n)}</option>`).join('');
   const filters=`<div class="calfilters">
@@ -7811,13 +8579,32 @@ function calendarPage(){
     </aside>
   </div>`;
   {const host=$('#calendarHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',calendarToolsHtml);}}
+  if (_savedCalScroll) {
+    const restoreCalScroll = () => {
+      try { window.scrollTo(_savedCalScroll.winX, _savedCalScroll.winY); } catch {}
+      const m = document.querySelector('.main');
+      if (m) m.scrollTop = _savedCalScroll.mainTop;
+      const c = document.getElementById('content');
+      if (c) c.scrollTop = _savedCalScroll.contentTop;
+      const g = document.querySelector('.calmonth-wrap, .calweek-wrap, .calday-list, .cal-layout .tablewrap');
+      if (g) { g.scrollTop = _savedCalScroll.gridTop; g.scrollLeft = _savedCalScroll.gridLeft; }
+      const w = document.querySelector('.wait-list-scroll');
+      if (w) w.scrollTop = _savedCalScroll.waitTop;
+    };
+    window._restoringScroll = true;
+    restoreCalScroll();
+    requestAnimationFrame(() => { restoreCalScroll(); setTimeout(() => { window._restoringScroll = false; }, 30); });
+  } else {
+    restoreViewScroll('calendar');
+  }
   if (calFocusId) {
     const inp = $('#' + calFocusId);
-    if (inp) { inp.focus(); if (calCurPos !== null) inp.setSelectionRange(calCurPos, calCurPos); }
+    if (inp) { inp.focus({ preventScroll: true }); if (calCurPos !== null) inp.setSelectionRange(calCurPos, calCurPos); }
   }
 }
 
 function calDayShift(n){
+  window._calResetScroll=true;
   const d=new Date(calDay+'T12:00:00');
   d.setDate(d.getDate()+n);
   calDay=isoLocal(d);
