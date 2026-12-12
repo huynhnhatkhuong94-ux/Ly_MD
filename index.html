@@ -339,6 +339,8 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
 .cust-history-rows{display:flex;flex-direction:column;gap:12px}
 .cust-history-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:1020px){.cust-detail-grid,.cust-history-pair{grid-template-columns:1fr}}
+.cust-compact-pane{width:66.67%;max-width:100%}
+@media(max-width:1020px){.cust-compact-pane{width:100%}}
 .modal header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .modal header h2{margin:0;font-size:17px}
 .cust-modal-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:14px;margin-right:auto}
@@ -384,7 +386,7 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
   color:#1E1B18;border-radius:10px;
 }
 .top .customer-tools-panel button:not(.primary):not(.customer-tools-toggle),
-.top .calendar-tools-panel button:not(.primary):not(.customer-tools-toggle),
+.top .calendar-tools-panel button:not(.primary):not(.customer-tools-toggle):not(.active),
 .top .catalog-tools-panel button:not(.primary):not(.customer-tools-toggle),
 .top .dashboard-tools-panel button:not(.primary):not(.customer-tools-toggle){
   background:linear-gradient(135deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.26) 50%, rgba(255,255,255,.46) 100%);
@@ -395,7 +397,7 @@ td button{padding:6px 10px;margin:2px;font-size:12.5px;border-radius:var(--radiu
   color:#1E1B18;border-radius:10px;font-weight:600;
 }
 .top .customer-tools-panel button:not(.primary):not(.customer-tools-toggle):hover,
-.top .calendar-tools-panel button:not(.primary):not(.customer-tools-toggle):hover,
+.top .calendar-tools-panel button:not(.primary):not(.customer-tools-toggle):not(.active):hover,
 .top .catalog-tools-panel button:not(.primary):not(.customer-tools-toggle):hover,
 .top .dashboard-tools-panel button:not(.primary):not(.customer-tools-toggle):hover{
   background:linear-gradient(135deg, rgba(255,255,255,.82) 0%, rgba(255,255,255,.48) 100%);
@@ -5242,10 +5244,9 @@ function togglePkgCollapse(pkgId){
   if(next) map[String(pkgId)] = true;
   else delete map[String(pkgId)];
   try{ localStorage.setItem(PKG_COLLAPSED_KEY, JSON.stringify(map)); }catch{}
-  const body = document.getElementById('pkgBody_' + pkgId);
-  const btn = document.getElementById('pkgToggleBtn_' + pkgId);
-  if(body) body.style.display = next ? 'none' : 'block';
-  if(btn) btn.textContent = next ? '▼' : '▲';
+  document.querySelectorAll(`[data-pkg-body="${pkgId}"]`).forEach(el => { el.style.display = next ? 'none' : 'block'; });
+  document.querySelectorAll(`[data-pkg-btn="${pkgId}"]`).forEach(el => { el.textContent = next ? '▼' : '▲'; });
+  document.querySelectorAll(`[data-pkg-bar="${pkgId}"]`).forEach(el => { el.style.marginBottom = next ? '0' : '8px'; });
 }
 
 function renderPkgProgressCard(pkg, custId, opts = {}){
@@ -5290,17 +5291,17 @@ function renderPkgProgressCard(pkg, custId, opts = {}){
         <b>${esc(pkg.itemName)}</b>
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="small muted">${fmtDateVN(pkg.purchasedAt)}</span>
-          ${!opts.hideRefund ? `<button type="button" id="pkgToggleBtn_${pkg.id}" class="secondary" style="padding:2px 7px;min-height:22px;font-size:10px;border-radius:6px;" onclick="togglePkgCollapse(${pkg.id})" title="Thu gọn / Mở rộng chi tiết buổi">${isCollapsed?'▼':'▲'}</button>` : ''}
+          ${!opts.hideRefund ? `<button type="button" data-pkg-btn="${pkg.id}" class="secondary" style="padding:2px 7px;min-height:22px;font-size:10px;border-radius:6px;" onclick="togglePkgCollapse(${pkg.id})" title="Thu gọn / Mở rộng chi tiết buổi">${isCollapsed?'▼':'▲'}</button>` : ''}
         </div>
       </div>
       <div style="margin:7px 0 4px; display:flex; justify-content:space-between; font-size:12px;">
         <span>Tiến độ: <b>${doneCount}/${total} buổi đã làm</b></span>
         <b style="color:${isRefunded?'#c24c50':'var(--green)'};">${isRefunded?'Đã hoàn tiền':pct+'%'}</b>
       </div>
-      <div style="height:8px; background:#e5ece7; border-radius:99px; overflow:hidden; margin-bottom:${isCollapsed?'0':'8px'};">
+      <div data-pkg-bar="${pkg.id}" style="height:8px; background:#e5ece7; border-radius:99px; overflow:hidden; margin-bottom:${isCollapsed?'0':'8px'};">
         <div style="width:${pct}%; height:100%; background:${isRefunded?'#c24c50':'var(--green)'}; border-radius:99px;"></div>
       </div>
-      <div id="pkgBody_${pkg.id}" style="display:${isCollapsed?'none':'block'};">
+      <div data-pkg-body="${pkg.id}" style="display:${isCollapsed?'none':'block'};">
         ${sessionRows}
         ${isRefunded ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e7caca;font-size:12px;color:#c24c50;"><b>Đã hoàn ${money(pkg.refundAmount||0)}</b> · ${esc(pkg.refundMethod||'')} (${date(pkg.refundAt)})</div>` : ''}
         ${canRefund ? `<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="danger" style="padding:5px 12px;font-size:12px;" onclick="refundPackageModal(${pkg.id}, ${custId||'null'})">↩️ Hoàn tiền</button></div>` : ''}
@@ -5569,16 +5570,16 @@ function editCustomer(i){
             ${salesOnlyArr.length ? salesOnlyArr.join('') : '<p class="muted small">Khách hàng chưa có lịch sử hóa đơn nào.</p>'}
           </div>
         </div>
-        <div id="custPaneTreatments" style="display:none;">
+        <div id="custPaneTreatments" class="cust-compact-pane" style="display:none;">
           <h3 style="margin:0 0 10px; color:var(--green);">Lịch sử Liệu trình & Tiến độ thực hiện</h3>
-          <div style="max-height:70vh; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:10px;">
+          <div style="max-height:50vh; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:10px;">
             ${treatmentsOnlyArr.length ? treatmentsOnlyArr.join('') : '<p class="muted small">Khách hàng chưa có liệu trình nào.</p>'}
             ${extraRightHtml}
           </div>
         </div>
-        <div id="custPanePrepaid" style="display:none;">
+        <div id="custPanePrepaid" class="cust-compact-pane" style="display:none;">
           <h3 style="margin:0 0 10px; color:var(--gold-ink);">Lịch sử Thẻ trả trước</h3>
-          <div id="custModalPrepaidBody" style="max-height:70vh; overflow-y:auto; padding-right:4px;"></div>
+          <div id="custModalPrepaidBody" style="max-height:50vh; overflow-y:auto; padding-right:4px;"></div>
         </div>
       </div>
     </div>
@@ -8524,7 +8525,7 @@ function calendarPage(){
       <option value="cancel" ${calFilterStatus==='cancel'?'selected':''}>Đã hủy</option>
     </select>
     <input id="calFilterQInput" placeholder="Tìm tên khách / dịch vụ / BS" value="${esc(calFilterQ)}" oninput="calFilterQ=this.value;calendarPage()">
-    <button onclick="calNew('${calView==='day'?calDay:isoLocal(new Date())}','08:00')">+ Thêm lịch hẹn</button>
+    <button class="secondary" onclick="calNew('${calView==='day'?calDay:isoLocal(new Date())}','08:00')">+ Thêm lịch hẹn</button>
     <button type="button" class="secondary" onclick="calQuickBookingModal('${calView==='day'?calDay:isoLocal(new Date())}')">Đặt hẹn</button>
   </div>`;
 
