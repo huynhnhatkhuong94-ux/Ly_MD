@@ -576,6 +576,22 @@ table.ps-table tbody tr:last-child td{border-bottom:0;}
   .ps-item-right{width:100%;justify-content:space-between;}
   .catalog-dock-wrap{width:100%;}
 }
+.catalog-dock-row{
+  flex-shrink:0;align-self:center;display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;
+}
+.catalog-warehouse-dock{
+  flex-shrink:0;display:inline-flex;align-items:center;padding:6px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.82);
+  background:linear-gradient(135deg, rgba(255,255,255,.56) 0%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.42) 100%);
+  -webkit-backdrop-filter:blur(12px) saturate(190%);
+  backdrop-filter:blur(12px) saturate(190%);
+  box-shadow:0 10px 28px rgba(35,31,29,.11), inset 0 1.5px 1px rgba(255,255,255,.95), inset 0 -1.5px 1px rgba(130,115,95,.16);
+}
+.wh-pending-badge{
+  display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;
+  padding:0 5px;margin-left:6px;border-radius:99px;font-size:11px;font-weight:700;
+  background:#B84A4D;color:#FFFFFF;line-height:1;
+}
 .catalog-bottom-dock{
   flex-shrink:0;align-self:center;display:inline-flex;align-items:center;gap:6px;
   padding:6px;border-radius:14px;
@@ -1222,7 +1238,7 @@ const initial=()=>({
       at:new Date().toISOString()
     }
   ],
-  sales:[],stockMoves:[],expenses:[],nextId:200,
+  sales:[],stockMoves:[],stockImportRequests:[],expenses:[],nextId:200,
   giftBoxSales:[],
   permissions:{
     manager:['dashboard','customers','sales','gift_box','calendar','products_services','manuals','finance','ai_consultant'],
@@ -1263,6 +1279,13 @@ if(!db.payrollAllowances || typeof db.payrollAllowances !== 'object') db.payroll
   const badIds = new Set(ungroupedSvs.map(sv => Number(sv.id)));
   const badNames = new Set(ungroupedSvs.map(sv => (sv.name||'').toLowerCase().trim()));
   db.services = db.services.filter(sv => !badIds.has(Number(sv.id)));
+
+  // Đồng bộ toàn bộ mã hóa đơn cũ sang chuẩn HD...
+  if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+  if(!Array.isArray(db.stockMoves)) db.stockMoves = [];
+  if(Array.isArray(db.sales)){
+    db.sales.forEach(s => { if(s) s.code = saleCode(s); });
+  }
 
   // Cập nhật hoặc xóa hóa đơn chứa dịch vụ thuộc "Chưa phân nhóm"
   if(Array.isArray(db.sales)){
@@ -1454,6 +1477,90 @@ const $=s=>document.querySelector(s),
       save=()=>{ localStorage.setItem(KEY,JSON.stringify(db)); if(!_sbApplyingRemote) sbSchedulePush(); },
       id=()=>++db.nextId,
       roleName={owner:'Chủ Spa',manager:'Quản lý',staff:'Nhân viên',cashier:'Thu ngân'};
+function saleCode(s){
+  if(!s) return '';
+  const raw = String(s.code || '').trim();
+  if(raw){
+    if(/^DH-?/i.test(raw)) return 'HD' + raw.replace(/^DH-?/i, '');
+    return raw;
+  }
+  return s.id != null ? ('HD' + s.id) : '';
+}
+function openSaleDetailModal(sid, returnCustId){
+  const s = db.sales.find(x => Number(x.id) === Number(sid));
+  if(!s) return alert('Không tìm thấy hóa đơn.');
+  const cust = s.customerId ? db.customers.find(c => Number(c.id) === Number(s.customerId)) : db.customers.find(c => (c.name||'').toLowerCase().trim() === (s.customer||'').toLowerCase().trim());
+  const code = saleCode(s);
+  const items = s.items || [];
+  const rows = items.length ? items.map(it => {
+    const typeLabel = it.type === 'product' ? 'Mỹ phẩm' : (it.type === 'treatment' ? 'Liệu trình' : 'Dịch vụ');
+    const itDisc = Number(it.discount||0);
+    const itDiscStr = itDisc > 0
+      ? (it.discMode === 'pct' && Number(it.discVal||0) > 0 ? `${Number(it.discVal)}% ~ ${money(itDisc)}` : money(itDisc))
+      : '—';
+    const lt = it.lineTotal != null ? Number(it.lineTotal) : Math.max(Number(it.price||0)*Number(it.qty||1) - itDisc, 0);
+    return `<tr>
+      <td><div style="font-weight:600;color:var(--ink);">${esc(it.name)}</div><div class="small muted">${typeLabel}</div></td>
+      <td style="text-align:center;font-weight:600;">${Number(it.qty||1)}</td>
+      <td style="white-space:nowrap;">${money(it.price||0)}</td>
+      <td style="white-space:nowrap;color:${itDisc>0?'#9A6312':'var(--muted)'};font-weight:${itDisc>0?'600':'400'};">${itDiscStr}</td>
+      <td style="white-space:nowrap;font-weight:700;color:var(--gold);">${money(lt)}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;">Không có mặt hàng</td></tr>';
+
+  const invDiscAmt = Number(s.discountAmt != null ? s.discountAmt : Math.max(Number(s.subtotal||s.total) - Number(s.total||0), 0));
+  const invDiscStr = invDiscAmt > 0
+    ? (s.discountType === 'pct' && Number(s.discountValue||0) > 0 ? `-${s.discountValue}% ~ ${money(invDiscAmt)}` : `-${money(invDiscAmt)}`)
+    : '0 đ';
+  const ppUsed = Number(s.prepaidUsed || 0);
+  const pCash = Number(s.paidCash != null ? s.paidCash : Math.max(Number(s.paid||0) - ppUsed, 0));
+  const baseMethod = s.payMethod || 'Tiền mặt';
+  let payStr = baseMethod;
+  if(ppUsed > 0 && pCash > 0) payStr = `Thẻ trả trước (${money(ppUsed)}) + ${baseMethod} (${money(pCash)})`;
+  else if(ppUsed > 0) payStr = 'Thẻ trả trước';
+  else if(Number(s.paid||0) <= 0 && Number(s.debt||0) > 0) payStr = `Ghi nợ (${baseMethod})`;
+
+  modal(`Chi tiết hóa đơn — ${esc(code)}`, `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:#FAF6F0;border:1px solid #EADFD5;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+      <div><div class="small muted">Khách hàng</div><b>${esc(s.customer||'Khách lẻ')}</b>${cust&&cust.phone?`<div class="small muted">${esc(cust.phone)}</div>`:''}</div>
+      <div><div class="small muted">Thời gian tạo</div><b>${date(s.at)}</b>${s.by?`<div class="small muted">Thu ngân: ${esc(s.by)}</div>`:''}</div>
+      <div><div class="small muted">Phương thức thanh toán</div><b>${esc(payStr)}</b><div class="small ${saleStatusClass(s)}">${saleStatusLabel(s)}</div></div>
+    </div>
+    <div style="overflow-x:auto;margin-bottom:12px;">
+      <table class="cust-sales-detail-table" style="min-width:560px;">
+        <thead>
+          <tr>
+            <th>Tên sản phẩm / dịch vụ</th>
+            <th style="text-align:center;">Số lượng</th>
+            <th>Giá bán</th>
+            <th>Giảm giá riêng</th>
+            <th>Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="background:#FFFFFF;border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;justify-content:space-between;"><span>Tạm tính</span><b>${money(s.subtotal!=null?s.subtotal:s.total)}</b></div>
+      <div style="display:flex;justify-content:space-between;"><span>Giảm giá dịch vụ</span><b style="color:${invDiscAmt>0?'#9A6312':'var(--muted)'};">${invDiscStr}</b></div>
+      <div style="display:flex;justify-content:space-between;"><span>VAT</span><span class="muted">+0% · 0 đ</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:15px;padding-top:6px;border-top:1px dashed var(--line);"><b>Tổng cộng</b><b style="color:var(--gold);">${money(s.total)}</b></div>
+      ${ppUsed>0?`<div style="display:flex;justify-content:space-between;"><span>Trừ thẻ trả trước</span><b style="color:var(--green);">-${money(ppUsed)}</b></div>`:''}
+      <div style="display:flex;justify-content:space-between;"><span>Đã thanh toán</span><b style="color:var(--green);">${money(s.paid||0)}</b></div>
+      <div style="display:flex;justify-content:space-between;"><span>Còn lại (công nợ)</span><b class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</b></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
+      ${returnCustId ? `<button type="button" class="secondary" onclick="editCustomer(${Number(returnCustId)})">← Quay lại hồ sơ khách</button>` : ''}
+      <button type="button" onclick="printInvoice(${s.id}, true)">In hóa đơn</button>
+      <button type="button" class="secondary" onclick="closeModal()">Đóng</button>
+    </div>
+  `, 'Đóng', false);
+  const mEl = $('#modalRoot .modal');
+  if(mEl) mEl.style.width = 'min(740px, 95vw)';
+  const act = $('#modalForm .actions');
+  if(act) act.style.display = 'none';
+  $('#modalForm').onsubmit = e => { e.preventDefault(); closeModal(); };
+}
 
 function ensureService1SessionPackages(){
   if(!db || db._svc1PkgMigratedV1) return;
@@ -2309,10 +2416,10 @@ function addProductGroupModal() {
 }
 
 function importProductStock(pid) {
-  if (!['owner','manager'].includes(user.role)) return;
   const p = db.products.find(z => z.id === Number(pid));
   if (!p) return;
-  modal('Nhập thêm tồn kho', `
+  const isApprover = ['owner','manager'].includes(user.role);
+  modal(isApprover ? 'Nhập thêm tồn kho' : 'Gửi phiếu đề xuất nhập kho', `
     <div class="field">
       <label>Sản phẩm</label>
       <input value="${esc(p.name)} (Tồn hiện tại: ${p.stock} ${esc(p.unit)})" disabled>
@@ -2325,12 +2432,27 @@ function importProductStock(pid) {
       <label>Ghi chú nhập hàng (tùy chọn)</label>
       <input name="note" placeholder="VD: Nhập lô mới từ nhà cung cấp...">
     </div>
-  `, 'Xác nhận nhập');
+    ${!isApprover ? '<div class="small muted" style="margin-top:6px;">Phiếu nhập sẽ được gửi tới Chủ Spa / Quản lý duyệt trước khi cộng vào tồn kho.</div>' : ''}
+  `, isApprover ? 'Xác nhận nhập' : 'Gửi chờ duyệt');
   submitModal(t => {
     const q = num(t, 'qty');
     if (!Number.isInteger(q) || q <= 0) throw Error('Số lượng nhập phải là số nguyên dương');
-    p.stock = Number(p.stock || 0) + q;
-    db.stockMoves.push({ id: id(), at: today(), product: p.name, type: 'in', qty: q, note: val(t,'note').trim(), by: user.name });
+    const note = val(t,'note').trim();
+    if(isApprover){
+      const before = Number(p.stock || 0);
+      const after = before + q;
+      p.stock = after;
+      db.stockMoves.push({ id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q, beforeStock: before, afterStock: after, note, by: user.name });
+    } else {
+      if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+      const rid = id();
+      const code = 'PN' + rid;
+      db.stockImportRequests.push({
+        id: rid, code, at: today(), by: user.name, byRole: user.role, note, status: 'pending',
+        items: [{ productId: p.id, name: p.name, sku: p.sku || '', unit: p.unit || '', qty: q, snapshotStock: Number(p.stock || 0) }]
+      });
+      setTimeout(() => alert(`Đã gửi phiếu nhập ${code} chờ Chủ Spa / Quản lý duyệt.`), 50);
+    }
   });
 }
 
@@ -2536,12 +2658,19 @@ function hideDockPopup(){
 function prodTabsBar(){
   const tabs = [['treatment','Liệu trình'],['service','Dịch vụ'],['product','Sản phẩm']];
   const canEdit = ['owner','manager'].includes(user.role);
+  const pendingWhCount = (db.stockImportRequests || []).filter(r => r.status === 'pending').length;
   return `<div class="catalog-dock-wrap">
     ${canEdit ? `<div id="catalogDockPopup" class="catalog-dock-popup" onmouseenter="dockCancelHide()" onmouseleave="dockScheduleHide()"></div>` : ''}
-    <div class="catalog-bottom-dock" role="tablist" aria-label="Danh mục Sản phẩm và Dịch vụ">${tabs.map(([k,l]) => `
-      <button type="button" role="tab" aria-selected="${prodPageTab===k}" class="catalog-dock-btn ${prodPageTab===k?'active':''}"
-        onmouseenter="dockBtnEnter('${k}')" onmouseleave="dockScheduleHide()"
-        onclick="setProdPageTab('${k}')">${l}</button>`).join('')}
+    <div class="catalog-dock-row">
+      <div class="catalog-bottom-dock" role="tablist" aria-label="Danh mục Sản phẩm và Dịch vụ">${tabs.map(([k,l]) => `
+        <button type="button" role="tab" aria-selected="${prodPageTab===k}" class="catalog-dock-btn ${prodPageTab===k?'active':''}"
+          onmouseenter="dockBtnEnter('${k}')" onmouseleave="dockScheduleHide()"
+          onclick="setProdPageTab('${k}')">${l}</button>`).join('')}
+      </div>
+      <div class="catalog-warehouse-dock">
+        <button type="button" role="tab" aria-selected="${prodPageTab==='warehouse'}" class="catalog-dock-btn ${prodPageTab==='warehouse'?'active':''}"
+          onclick="setProdPageTab('warehouse')">Kho &amp; Nhập hàng${pendingWhCount ? `<span class="wh-pending-badge">${pendingWhCount}</span>` : ''}</button>
+      </div>
     </div>
   </div>`;
 }
@@ -2717,7 +2846,7 @@ function productTabBody(canEdit){
 
   const canDragItem = canEdit && !['asc','desc'].includes(prodPriceFilter);
   const showCost = ['owner','manager'].includes(user.role);
-  const colCount = 8 + (showCost ? 1 : 0) + (canEdit ? 1 : 0);
+  const colCount = 9 + (showCost ? 1 : 0);
 
   const rowsHtml = items.length ? items.map(({ item: x }, sttIdx) => {
     const on = x.active !== false;
@@ -2741,13 +2870,12 @@ function productTabBody(canEdit){
       <td style="white-space:nowrap;" class="${Number(x.stock||0)<=Number(x.min||0)?'bad':''}">${Number(x.stock||0)} ${esc(x.unit||'')}</td>
       <td class="small muted" style="max-width:210px;">${x.note ? esc(x.note) : '—'}</td>
       <td>${x.origin ? `<span class="tag" style="background:#F3EAE0;color:#7C5838;">${esc(x.origin)}</span>` : '<span class="muted">—</span>'}</td>
-      ${canEdit ? `<td style="white-space:nowrap;" onclick="event.stopPropagation()">
+      <td style="white-space:nowrap;" onclick="event.stopPropagation()">
         <div class="ps-item-actions">
-          <button type="button" class="secondary" style="background:#e4f4e9;color:#238267;" onclick="importProductStock(${x.id})">Nhập</button>
-          <button type="button" class="danger" onclick="deleteProduct(${x.id})">Xóa</button>
-          ${psActiveToggleHtml(on, `toggleProductActive(${x.id})`)}
+          <button type="button" class="secondary" style="background:#e4f4e9;color:#238267;" onclick="importProductStock(${x.id})">${canEdit?'Nhập':'Đề xuất nhập'}</button>
+          ${canEdit ? `<button type="button" class="danger" onclick="deleteProduct(${x.id})">Xóa</button>${psActiveToggleHtml(on, `toggleProductActive(${x.id})`)}` : ''}
         </div>
-      </td>` : ''}
+      </td>
     </tr>`;
   }).join('') : `<tr><td colspan="${colCount}" class="empty">Không có sản phẩm nào phù hợp.</td></tr>`;
 
@@ -2764,7 +2892,7 @@ function productTabBody(canEdit){
           <col style="width:88px;">
           <col style="width:135px;">
           <col style="width:105px;">
-          ${canEdit ? '<col style="width:205px;">' : ''}
+          <col style="width:205px;">
         </colgroup>
         <thead>
           <tr>
@@ -2777,7 +2905,7 @@ function productTabBody(canEdit){
             <th>Tồn kho</th>
             <th>Ghi chú</th>
             <th>Xuất xứ</th>
-            ${canEdit ? '<th>Thao tác</th>' : ''}
+            <th>Thao tác</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -2938,6 +3066,374 @@ function toggleCatalogTools(){
   button.setAttribute('aria-label',`${catalogToolsCollapsed?'Mở':'Thu gọn'} công cụ danh mục`);
   button.title=`${catalogToolsCollapsed?'Mở':'Thu gọn'} công cụ danh mục`;
 }
+let whSubTab = 'import';
+let whSearchQ = '';
+let whGroupFilter = 'all';
+let whImportCart = [];
+let whImportNote = '';
+let whRecSearchQ = '';
+let whRecStatus = 'all';
+let whRecFrom = '';
+let whRecTo = '';
+let whHistSearchQ = '';
+let whHistType = 'all';
+
+function setWhSubTab(t){
+  whSubTab = t;
+  productsAndServicesPage();
+}
+
+function addWhCart(pid){
+  const p = db.products.find(z => Number(z.id) === Number(pid));
+  if(!p) return;
+  const ex = whImportCart.find(x => Number(x.productId) === Number(p.id));
+  if(ex){ ex.qty = Number(ex.qty || 1) + 1; }
+  else {
+    whImportCart.push({ productId: p.id, name: p.name, sku: p.sku || '', unit: p.unit || '', qty: 1 });
+  }
+  productsAndServicesPage();
+}
+
+function setWhCartQty(idx, val){
+  const it = whImportCart[idx];
+  if(!it) return;
+  const q = Math.max(1, Math.round(Number(val) || 1));
+  it.qty = q;
+  const p = db.products.find(z => Number(z.id) === Number(it.productId));
+  const cur = Number(p?.stock || 0);
+  const afterEl = document.getElementById(`whAfter_${idx}`);
+  if(afterEl) afterEl.textContent = `${cur} → ${cur + q} ${it.unit||''}`;
+}
+
+function adjWhCartQty(idx, delta){
+  const it = whImportCart[idx];
+  if(!it) return;
+  const next = Number(it.qty || 1) + delta;
+  if(next <= 0) whImportCart.splice(idx, 1);
+  else it.qty = next;
+  productsAndServicesPage();
+}
+
+function submitWhImport(){
+  if(!whImportCart.length) return alert('Vui lòng thêm ít nhất 1 sản phẩm vào phiếu nhập.');
+  const isApprover = ['owner','manager'].includes(user.role);
+  const note = (document.getElementById('whNoteInp')?.value || whImportNote || '').trim();
+  if(isApprover){
+    whImportCart.forEach(it => {
+      const p = db.products.find(z => Number(z.id) === Number(it.productId));
+      if(!p) return;
+      const before = Number(p.stock || 0);
+      const q = Math.max(1, Math.round(Number(it.qty) || 1));
+      const after = before + q;
+      p.stock = after;
+      db.stockMoves.push({ id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q, beforeStock: before, afterStock: after, note, by: user.name });
+    });
+    whImportCart = [];
+    whImportNote = '';
+    save();
+    alert('Đã nhập kho thành công!');
+    productsAndServicesPage();
+  } else {
+    if(!Array.isArray(db.stockImportRequests)) db.stockImportRequests = [];
+    const rid = id();
+    const code = 'PN' + rid;
+    db.stockImportRequests.push({
+      id: rid, code, at: today(), by: user.name, byRole: user.role, note, status: 'pending',
+      items: whImportCart.map(it => {
+        const p = db.products.find(z => Number(z.id) === Number(it.productId));
+        return {
+          productId: it.productId, name: it.name, sku: it.sku, unit: it.unit,
+          qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+          snapshotStock: Number(p?.stock || 0)
+        };
+      })
+    });
+    whImportCart = [];
+    whImportNote = '';
+    save();
+    alert(`Đã gửi phiếu nhập ${code} chờ Chủ Spa / Quản lý duyệt.`);
+    whSubTab = 'approvals';
+    productsAndServicesPage();
+  }
+}
+
+function approveWhRequest(rid){
+  if(!['owner','manager'].includes(user.role)) return;
+  const req = (db.stockImportRequests || []).find(r => Number(r.id) === Number(rid));
+  if(!req || req.status !== 'pending') return;
+  (req.items || []).forEach(it => {
+    const p = db.products.find(z => Number(z.id) === Number(it.productId)) || db.products.find(z => (z.name||'').trim() === (it.name||'').trim());
+    if(!p) return;
+    const before = Number(p.stock || 0);
+    const q = Math.max(1, Math.round(Number(it.qty) || 1));
+    const after = before + q;
+    p.stock = after;
+    db.stockMoves.push({
+      id: id(), at: today(), productId: p.id, product: p.name, type: 'in', qty: q,
+      beforeStock: before, afterStock: after,
+      note: `Duyệt ${req.code}${req.note ? ' · ' + req.note : ''}`,
+      by: req.by, approvedBy: user.name
+    });
+  });
+  req.status = 'approved';
+  req.approvedAt = today();
+  req.approvedBy = user.name;
+  save();
+  alert(`Đã duyệt và cộng tồn kho cho phiếu ${req.code}.`);
+  productsAndServicesPage();
+}
+
+function rejectWhRequest(rid){
+  if(!['owner','manager'].includes(user.role)) return;
+  const req = (db.stockImportRequests || []).find(r => Number(r.id) === Number(rid));
+  if(!req || req.status !== 'pending') return;
+  const reason = prompt(`Lý do từ chối phiếu ${req.code} (có thể bỏ trống):`, '') || '';
+  req.status = 'rejected';
+  req.rejectedReason = reason.trim();
+  req.approvedAt = today();
+  req.approvedBy = user.name;
+  save();
+  productsAndServicesPage();
+}
+
+function openWhAdjustModal(pid){
+  if(!['owner','manager'].includes(user.role)) return;
+  const p = db.products.find(z => Number(z.id) === Number(pid));
+  if(!p) return;
+  const cur = Number(p.stock || 0);
+  modal('Kiểm kho & Điều chỉnh tồn', `
+    <div class="field"><label>Sản phẩm</label><input value="${esc(p.name)} (Tồn hệ thống: ${cur} ${esc(p.unit||'')})" disabled></div>
+    <div class="field"><label>Số lượng thực tế trên kệ (${esc(p.unit||'')})</label><input name="actual" type="number" min="0" step="1" value="${cur}" required autofocus></div>
+    <div class="field"><label>Lý do / Ghi chú kiểm kho</label><input name="note" placeholder="VD: Kiểm kê định kỳ tháng..."></div>
+  `, 'Cập nhật tồn kho');
+  submitModal(t => {
+    const actual = Number(val(t, 'actual'));
+    if(!Number.isInteger(actual) || actual < 0) throw Error('Số lượng thực tế phải là số nguyên >= 0');
+    const diff = actual - cur;
+    if(diff === 0) return;
+    p.stock = actual;
+    db.stockMoves.push({
+      id: id(), at: today(), productId: p.id, product: p.name, type: 'adjust', qty: diff,
+      beforeStock: cur, afterStock: actual, note: val(t,'note').trim() || 'Kiểm kho điều chỉnh', by: user.name
+    });
+  });
+}
+
+function warehouseTabBody(canEdit){
+  const pendingReqs = (db.stockImportRequests || []).filter(r => r.status === 'pending');
+  const subTabs = [
+    ['import', 'Phiếu nhập hàng'],
+    ['approvals', `Phiếu chờ duyệt${pendingReqs.length ? ` (${pendingReqs.length})` : ''}`],
+    ['reconcile', 'Đối soát tồn kho'],
+    ['history', 'Lịch sử nhập / xuất']
+  ];
+
+  const subBar = `<div class="ps-pills-bar" style="margin-bottom:10px !important;">
+    <div class="ps-pills-list" style="padding-bottom:0;">
+      ${subTabs.map(([k, lbl]) => `<button type="button" class="ps-pill-btn ${whSubTab===k?'active':''}" onclick="setWhSubTab('${k}')">${lbl}</button>`).join('')}
+    </div>
+  </div>`;
+
+  let inner = '';
+  if(whSubTab === 'import'){
+    const groups = [...(db.productGroups || [])];
+    db.products.forEach(p => { const c = (p.category || 'Khác').trim(); if (!groups.includes(c)) groups.push(c); });
+    const q = vnNorm((whSearchQ || '').trim());
+    const prods = db.products.filter(p => p.active !== false).filter(p => {
+      if(whGroupFilter !== 'all' && (p.category||'Khác').trim() !== whGroupFilter) return false;
+      if(!q) return true;
+      return vnNorm(p.name||'').includes(q) || vnNorm(p.sku||'').includes(q) || vnNorm(p.category||'').includes(q);
+    });
+    const listHtml = prods.length ? prods.map(p => {
+      const low = Number(p.stock||0) <= Number(p.min||0);
+      return `<div class="sale-pick-row" ondblclick="addWhCart(${p.id})" style="cursor:pointer;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;color:var(--ink);">${esc(p.name)}</div>
+          <div class="small muted">${esc(p.sku||'Không mã')} · <span class="${low?'bad':'good'}">Tồn: ${Number(p.stock||0)} ${esc(p.unit||'')}</span></div>
+        </div>
+        <button type="button" style="padding:5px 11px;font-size:12px;" onclick="addWhCart(${p.id})">+ Thêm</button>
+      </div>`;
+    }).join('') : '<div class="muted small" style="padding:18px;text-align:center;">Không tìm thấy sản phẩm.</div>';
+
+    const cartRows = whImportCart.length ? whImportCart.map((it, i) => {
+      const p = db.products.find(z => Number(z.id) === Number(it.productId));
+      const cur = Number(p?.stock || 0);
+      const qVal = Math.max(1, Number(it.qty || 1));
+      return `<div class="pill line" style="gap:10px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;">${esc(it.name)}</div>
+          <div id="whAfter_${i}" class="small muted">${cur} → ${cur + qVal} ${esc(it.unit||'')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button type="button" class="cart-qty-btn" onclick="adjWhCartQty(${i},-1)">-</button>
+          <input type="number" min="1" step="1" value="${qVal}" style="width:64px;height:30px;padding:3px 6px;text-align:center;" oninput="setWhCartQty(${i}, this.value)">
+          <button type="button" class="cart-qty-btn" onclick="adjWhCartQty(${i},1)">+</button>
+        </div>
+        <button type="button" class="danger" onclick="whImportCart.splice(${i},1);productsAndServicesPage()">✕</button>
+      </div>`;
+    }).join('') : '<p class="muted" style="padding:14px 0;">Chưa chọn sản phẩm nào để nhập kho.</p>';
+
+    inner = `<div class="two" style="margin-top:0;flex:1 1 auto;min-height:0;">
+      <div class="box" style="display:flex;flex-direction:column;min-height:0;overflow:hidden;">
+        <h3 style="margin:0 0 8px;">Chọn sản phẩm cần nhập</h3>
+        <input id="whSearchInp" placeholder="Tìm theo tên hoặc mã SKU..." value="${esc(whSearchQ)}" oninput="whSearchQ=this.value;window._keepWhSearch=true;productsAndServicesPage()" style="margin-bottom:8px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" class="ps-pill-btn ${whGroupFilter==='all'?'active':''}" onclick="whGroupFilter='all';productsAndServicesPage()">Tất cả</button>
+          ${groups.map(g => `<button type="button" class="ps-pill-btn ${whGroupFilter===g?'active':''}" onclick="whGroupFilter='${esc(String(g).replace(/\\/g,'\\\\').replace(/'/g,"\\'"))}';productsAndServicesPage()">${esc(g)}</button>`).join('')}
+        </div>
+        <div class="sale-picker" style="flex:1 1 auto;max-height:none;min-height:220px;">${listHtml}</div>
+      </div>
+      <div class="box" style="display:flex;flex-direction:column;min-height:0;overflow:auto;">
+        <h3 style="margin:0 0 8px;">${canEdit ? 'Phiếu nhập kho (Cộng trực tiếp)' : 'Phiếu đề xuất nhập kho (Chờ Chủ Spa duyệt)'}</h3>
+        <div style="flex:1 1 auto;overflow-y:auto;">${cartRows}</div>
+        <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;">
+          <div class="field" style="margin-top:0;"><label>Ghi chú / Nhà cung cấp</label><input id="whNoteInp" value="${esc(whImportNote)}" oninput="whImportNote=this.value" placeholder="VD: Nhập lô mới từ hãng / bổ sung kệ..."></div>
+          <button type="button" style="width:100%;margin-top:10px;" onclick="submitWhImport()">${canEdit ? '✓ Xác nhận nhập kho' : '📤 Gửi phiếu chờ Chủ Spa duyệt'}</button>
+        </div>
+      </div>
+    </div>`;
+  } else if(whSubTab === 'approvals'){
+    const reqs = (db.stockImportRequests || []).slice().sort((a,b) => {
+      if(a.status === 'pending' && b.status !== 'pending') return -1;
+      if(a.status !== 'pending' && b.status === 'pending') return 1;
+      return new Date(b.at) - new Date(a.at);
+    });
+    const cards = reqs.length ? reqs.map(r => {
+      const stCfg = r.status === 'pending'
+        ? { bg:'#FFF8EC', bd:'#E8C99B', lbl:'Chờ duyệt', tagBg:'#F4ECE3', tagCol:'#8E653E' }
+        : r.status === 'approved'
+        ? { bg:'#F4FBF7', bd:'#CBE8D8', lbl:'Đã duyệt', tagBg:'#E4F4E9', tagCol:'#1F6F58' }
+        : { bg:'#FDF3F3', bd:'#F2C6C7', lbl:'Từ chối', tagBg:'#FBE8E8', tagCol:'#B84A4D' };
+      const itemsHtml = (r.items || []).map(it => {
+        const curP = db.products.find(z => Number(z.id) === Number(it.productId));
+        const curStock = curP ? Number(curP.stock||0) : Number(it.snapshotStock||0);
+        return `<li><b>${esc(it.name)}</b>: <span class="good">+${it.qty} ${esc(it.unit||'')}</span> ${r.status==='pending' ? `<span class="muted small">(Tồn hiện tại: ${curStock} → ${curStock + Number(it.qty||0)})</span>` : ''}</li>`;
+      }).join('');
+      return `<div class="box" style="background:${stCfg.bg};border:1px solid ${stCfg.bd};padding:14px 16px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div><b>${esc(r.code)}</b> · <span class="small muted">${date(r.at)}</span> · Người đề xuất: <b>${esc(r.by)}</b></div>
+          <span class="tag" style="background:${stCfg.tagBg};color:${stCfg.tagCol};">${stCfg.lbl}</span>
+        </div>
+        <ul style="margin:8px 0 6px;padding-left:18px;font-size:13px;">${itemsHtml}</ul>
+        ${r.note ? `<div class="small muted">Ghi chú: ${esc(r.note)}</div>` : ''}
+        ${r.status !== 'pending' && r.approvedBy ? `<div class="small muted" style="margin-top:4px;">${r.status==='approved'?'Duyệt':'Từ chối'} bởi: <b>${esc(r.approvedBy)}</b> (${date(r.approvedAt)})${r.rejectedReason ? ' · Lý do: ' + esc(r.rejectedReason) : ''}</div>` : ''}
+        ${r.status === 'pending' && canEdit ? `<div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" onclick="approveWhRequest(${r.id})">✓ Duyệt nhập kho</button>
+          <button type="button" class="danger" onclick="rejectWhRequest(${r.id})">✕ Từ chối</button>
+        </div>` : ''}
+      </div>`;
+    }).join('') : '<p class="empty">Chưa có phiếu đề xuất nhập kho nào.</p>';
+    inner = `<div class="tablewrap" style="padding:14px;flex:1 1 auto;overflow:auto;">${cards}</div>`;
+  } else if(whSubTab === 'reconcile'){
+    const fromD = whRecFrom ? new Date(whRecFrom + 'T00:00:00') : null;
+    const toD = whRecTo ? new Date(whRecTo + 'T23:59:59') : null;
+    const inMap = {}, soldMap = {};
+    (db.stockMoves || []).forEach(m => {
+      const dt = new Date(m.at);
+      if(fromD && dt < fromD) return;
+      if(toD && dt > toD) return;
+      const key = m.productId ? ('id_' + m.productId) : ('nm_' + String(m.product||'').trim().toLowerCase());
+      if(m.type === 'in') inMap[key] = (inMap[key] || 0) + Number(m.qty || 0);
+      else if(m.type === 'sale') soldMap[key] = (soldMap[key] || 0) + Math.abs(Number(m.qty || 0));
+    });
+    const q = vnNorm((whRecSearchQ || '').trim());
+    const prods = db.products.filter(p => p.active !== false).filter(p => {
+      const st = Number(p.stock||0);
+      const min = Number(p.min||0);
+      if(whRecStatus === 'out' && st > 0) return false;
+      if(whRecStatus === 'low' && (st <= 0 || st > min)) return false;
+      if(whRecStatus === 'ok' && st <= min) return false;
+      if(!q) return true;
+      return vnNorm(p.name||'').includes(q) || vnNorm(p.sku||'').includes(q) || vnNorm(p.category||'').includes(q);
+    });
+    const rows = prods.map((p, idx) => {
+      const idKey = 'id_' + p.id;
+      const nmKey = 'nm_' + String(p.name||'').trim().toLowerCase();
+      const totIn = (inMap[idKey] || 0) + (inMap[idKey] ? 0 : (inMap[nmKey] || 0));
+      const totSold = (soldMap[idKey] || 0) + (soldMap[idKey] ? 0 : (soldMap[nmKey] || 0));
+      const st = Number(p.stock || 0);
+      const min = Number(p.min || 0);
+      const stBadge = st <= 0
+        ? '<span class="tag" style="background:#FBE8E8;color:#B84A4D;">Hết hàng</span>'
+        : st <= min
+        ? '<span class="tag" style="background:#FFF4E5;color:#9A6312;">Sắp hết</span>'
+        : '<span class="tag" style="background:#E4F4E9;color:#1F6F58;">Đủ hàng</span>';
+      return `<tr>
+        <td class="muted small" style="text-align:center;">${idx+1}</td>
+        <td><div style="font-weight:600;">${esc(p.name)}</div>${p.sku?`<div class="small muted">Mã: ${esc(p.sku)}</div>`:''}</td>
+        <td><span class="tag" style="background:#F3EAE0;color:#7C5838;">${esc(p.category||'Khác')}</span></td>
+        <td class="good" style="font-weight:600;">+${totIn} ${esc(p.unit||'')}</td>
+        <td style="font-weight:600;color:#9A6312;">-${totSold} ${esc(p.unit||'')}</td>
+        <td style="font-weight:700;" class="${st<=min?'bad':''}">${st} ${esc(p.unit||'')}</td>
+        <td>${stBadge}</td>
+        ${canEdit ? `<td><button type="button" class="secondary" onclick="openWhAdjustModal(${p.id})">Kiểm kho</button></td>` : ''}
+      </tr>`;
+    }).join('');
+    inner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+      <input id="whRecSearchInp" placeholder="Tìm sản phẩm / mã SKU..." value="${esc(whRecSearchQ)}" oninput="whRecSearchQ=this.value;window._keepWhRecSearch=true;productsAndServicesPage()" style="width:220px;">
+      <select style="width:auto;" onchange="whRecStatus=this.value;productsAndServicesPage()">
+        <option value="all" ${whRecStatus==='all'?'selected':''}>Tất cả tồn kho</option>
+        <option value="out" ${whRecStatus==='out'?'selected':''}>Hết hàng (= 0)</option>
+        <option value="low" ${whRecStatus==='low'?'selected':''}>Sắp hết (≤ mức tối thiểu)</option>
+        <option value="ok" ${whRecStatus==='ok'?'selected':''}>Đủ hàng</option>
+      </select>
+      <span class="small muted">Từ:</span><input type="date" value="${whRecFrom}" onchange="whRecFrom=this.value;productsAndServicesPage()" style="width:auto;">
+      <span class="small muted">Đến:</span><input type="date" value="${whRecTo}" onchange="whRecTo=this.value;productsAndServicesPage()" style="width:auto;">
+    </div>
+    <div class="tablewrap ps-list-wrap" style="flex:1 1 auto;overflow:auto;">
+      <table class="ps-table" style="min-width:820px;">
+        <thead><tr><th style="width:48px;text-align:center;">STT</th><th>Sản phẩm</th><th>Nhóm</th><th>Đã nhập</th><th>Đã bán</th><th>Tồn hiện tại</th><th>Trạng thái</th>${canEdit?'<th>Thao tác</th>':''}</tr></thead>
+        <tbody>${rows || `<tr><td colspan="${canEdit?8:7}" class="muted" style="text-align:center;padding:20px;">Không có sản phẩm phù hợp.</td></tr>`}</tbody>
+      </table>
+    </div>`;
+  } else {
+    const q = vnNorm((whHistSearchQ || '').trim());
+    const moves = (db.stockMoves || []).slice().reverse().filter(m => {
+      if(whHistType !== 'all' && m.type !== whHistType) return false;
+      if(!q) return true;
+      return vnNorm(m.product||'').includes(q) || vnNorm(m.by||'').includes(q) || vnNorm(m.note||'').includes(q);
+    });
+    const rows = moves.map(m => {
+      const typeCfg = m.type === 'in'
+        ? { lbl: 'Nhập kho', bg: '#E4F4E9', col: '#1F6F58' }
+        : m.type === 'sale'
+        ? { lbl: 'Bán hàng', bg: '#EEF2FF', col: '#3730A3' }
+        : m.type === 'adjust'
+        ? { lbl: 'Kiểm kho', bg: '#FFF4E5', col: '#9A6312' }
+        : { lbl: 'Hoàn kho', bg: '#F4ECE3', col: '#7D5632' };
+      const qNum = Number(m.qty || 0);
+      const qStr = qNum > 0 ? `+${qNum}` : String(qNum);
+      const stockFlow = (m.beforeStock != null && m.afterStock != null) ? `${m.beforeStock} → <b>${m.afterStock}</b>` : '—';
+      return `<tr>
+        <td style="white-space:nowrap;" class="small">${date(m.at)}</td>
+        <td><span class="tag" style="background:${typeCfg.bg};color:${typeCfg.col};">${typeCfg.lbl}</span></td>
+        <td style="font-weight:600;">${esc(m.product||'')}</td>
+        <td style="font-weight:700;" class="${qNum>=0?'good':'bad'}">${qStr}</td>
+        <td style="white-space:nowrap;">${stockFlow}</td>
+        <td>${esc(m.by||'')}${m.approvedBy?`<div class="small muted">Duyệt: ${esc(m.approvedBy)}</div>`:''}</td>
+        <td class="small muted">${esc(m.note||'—')}</td>
+      </tr>`;
+    }).join('');
+    inner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <input id="whHistSearchInp" placeholder="Tìm sản phẩm, nhân viên, ghi chú..." value="${esc(whHistSearchQ)}" oninput="whHistSearchQ=this.value;window._keepWhHistSearch=true;productsAndServicesPage()" style="width:240px;">
+      <select style="width:auto;" onchange="whHistType=this.value;productsAndServicesPage()">
+        <option value="all" ${whHistType==='all'?'selected':''}>Tất cả biến động</option>
+        <option value="in" ${whHistType==='in'?'selected':''}>Nhập kho (+)</option>
+        <option value="sale" ${whHistType==='sale'?'selected':''}>Bán hàng (-)</option>
+        <option value="adjust" ${whHistType==='adjust'?'selected':''}>Kiểm kho</option>
+      </select>
+    </div>
+    <div class="tablewrap ps-list-wrap" style="flex:1 1 auto;overflow:auto;">
+      <table class="ps-table" style="min-width:820px;">
+        <thead><tr><th>Thời gian</th><th>Loại</th><th>Sản phẩm</th><th>Số lượng</th><th>Tồn trước → sau</th><th>Người thực hiện</th><th>Ghi chú</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="7" class="muted" style="text-align:center;padding:20px;">Chưa có lịch sử nhập / xuất kho.</td></tr>'}</tbody>
+      </table>
+    </div>`;
+  }
+
+  return `${subBar}${inner}`;
+}
+
 function productsAndServicesPage(){
   const curTw = document.querySelector('.catalog-body-wrap .ps-list-wrap, .catalog-body-wrap .tablewrap');
   if(curTw) window._psTableScrollTop = curTw.scrollTop;
@@ -2945,7 +3441,8 @@ function productsAndServicesPage(){
   const hadFocus = document.activeElement && document.activeElement.id === 'psSearchInput';
   const curPos = hadFocus ? document.activeElement.selectionStart : null;
   let body;
-  if (prodPageTab === 'treatment') body = treatmentTabBody(canEdit);
+  if (prodPageTab === 'warehouse') body = warehouseTabBody(canEdit);
+  else if (prodPageTab === 'treatment') body = treatmentTabBody(canEdit);
   else if (prodPageTab === 'service') body = serviceTabBody(canEdit);
   else body = productTabBody(canEdit);
   const priceFilterHtml = `<select id="prodPriceFilter" style="width:auto;min-width:160px;height:36px;padding:5px 10px;font-size:12.5px;" onchange="prodPriceFilter=this.value; window._psTableScrollTop=0; productsAndServicesPage();">
@@ -2957,7 +3454,7 @@ function productsAndServicesPage(){
     <option value="asc" ${prodPriceFilter==='asc'?'selected':''}>Giá: Thấp → Cao</option>
     <option value="desc" ${prodPriceFilter==='desc'?'selected':''}>Giá: Cao → Thấp</option>
   </select>`;
-  const catalogToolsHtml=`<div id="catalogToolsPanel" class="catalog-tools-panel">
+  const catalogToolsHtml = prodPageTab === 'warehouse' ? '' : `<div id="catalogToolsPanel" class="catalog-tools-panel">
     <div class="catalog-tools-row">
       <input id="psSearchInput" class="catalog-search" placeholder="Tìm theo tên hoặc mã SKU..." value="${esc(prodSearchQ)}" oninput="prodSearchQ=this.value; window._psTableScrollTop=0; productsAndServicesPage()">
       ${priceFilterHtml}
@@ -2973,7 +3470,10 @@ function productsAndServicesPage(){
       <div class="catalog-body-wrap">${body}</div>
     </div>
     ${prodTabsBar()}`;
-  {const host=$('#catalogHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',catalogToolsHtml);}}
+  {const host=$('#catalogHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050 && catalogToolsHtml)host.insertAdjacentHTML('beforeend',catalogToolsHtml);}}
+  if(window._keepWhSearch){ window._keepWhSearch=false; const el=$('#whSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  if(window._keepWhRecSearch){ window._keepWhRecSearch=false; const el=$('#whRecSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  if(window._keepWhHistSearch){ window._keepWhHistSearch=false; const el=$('#whHistSearchInp'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   if(window._psAnimateGroup){
     window._psAnimateGroup = false;
     const tb = document.querySelector('.catalog-body-wrap table.ps-table tbody');
@@ -3642,7 +4142,7 @@ function getCustomerPrepaidHistory(cust){
         kind: 'use',
         at: s.at || '',
         amount: used,
-        title: `Đã dùng ${money(used)} · Thanh toán hóa đơn ${esc(s.code || ('DH' + s.id))} (${date(s.at)})`,
+        title: `Đã dùng ${money(used)} · Thanh toán hóa đơn ${esc(saleCode(s))} (${date(s.at)})`,
         detail: `<ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;">${itemsHtml}</ul>`
       });
     }
@@ -4115,7 +4615,7 @@ function editCustomer(i){
       const saleCard = `
         <div style="background:#faf6f0; border:1px solid #eadfd5; border-radius:9px; padding:11px;">
           <div style="display:flex; justify-content:space-between; font-weight:bold; margin-bottom:6px;">
-            <span>Lần ${visitNo}: Mã HD${s.id}</span>
+            <span>Lần ${visitNo}: <a href="javascript:void(0)" onclick="openSaleDetailModal(${s.id}, ${x.id})" style="color:var(--gold-ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="Nhấp để xem chi tiết hóa đơn">Mã ${esc(saleCode(s))}</a></span>
             <span class="small muted">${date(s.at)}</span>
           </div>
           <ul style="margin:0; padding-left:18px; font-size:13px;">
@@ -4177,7 +4677,7 @@ function editCustomer(i){
       const saleDetailCard = `
         <div style="background:#faf6f0; border:1px solid #eadfd5; border-radius:10px; padding:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; font-weight:700; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
-            <span>Lần ${visitNo}: Mã HD${s.id}</span>
+            <span>Lần ${visitNo}: <a href="javascript:void(0)" onclick="openSaleDetailModal(${s.id}, ${x.id})" style="color:var(--gold-ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;" title="Nhấp để xem chi tiết hóa đơn">Mã ${esc(saleCode(s))}</a></span>
             <span class="small muted">${date(s.at)}</span>
           </div>
           <div style="overflow-x:auto;">
@@ -4673,7 +5173,7 @@ function clearSaleCustomer(){
 function deleteSale(sid){
   const s = db.sales.find(x => x.id === Number(sid));
   if(!s) return;
-  if(!confirm(`Bạn chắc chắn muốn xóa hóa đơn ${s.code || ('DH'+s.id)} của khách "${s.customer}"?\n(Tồn kho sản phẩm sẽ được hoàn trả lại kho.)`)) return;
+  if(!confirm(`Bạn chắc chắn muốn xóa hóa đơn ${saleCode(s)} của khách "${s.customer}"?\n(Tồn kho sản phẩm sẽ được hoàn trả lại kho.)`)) return;
   (s.items||[]).forEach(it=>{
     if(it.type==='product' && !String(it.id).startsWith('custom_')){
       const prod = db.products.find(p=>p.id===Number(it.id));
@@ -4727,7 +5227,7 @@ function submitDebtCollectOnSales(sid){
     type: 'income',
     category: 'Thu công nợ',
     method,
-    note: `Thu nợ ${s.code || ('DH'+s.id)} — ${s.customer} (${itemSummary})${noteExtra ? ' · '+noteExtra : ''}`,
+    note: `Thu nợ ${saleCode(s)} — ${s.customer} (${itemSummary})${noteExtra ? ' · '+noteExtra : ''}`,
     amount: amt,
     by: user.name
   });
@@ -4739,7 +5239,7 @@ function submitDebtCollectOnSales(sid){
     paidBefore: Math.max(paidBefore, 0),
     remainingAfter,
     method,
-    reason: noteExtra || ('Thu công nợ hóa đơn ' + (s.code || ('DH'+s.id))),
+    reason: noteExtra || ('Thu công nợ hóa đơn ' + saleCode(s)),
     at: today(),
     by: user.name
   };
@@ -4750,7 +5250,7 @@ function submitDebtCollectOnSales(sid){
   if(autoPrint){
     setTimeout(() => printDebtReceiptData(s, debtPrintInfo), 120);
   } else {
-    alert(`Đã thu ${money(amt)} cho ${s.code || ('DH'+s.id)}. Còn nợ: ${money(s.debt)}`);
+    alert(`Đã thu ${money(amt)} cho ${saleCode(s)}. Còn nợ: ${money(s.debt)}`);
   }
 }
 
@@ -4822,7 +5322,7 @@ function sales(){
         <div class="two" style="margin-top:0">
           <div class="box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <h2 style="margin:0;">Phiếu Thu Công Nợ — ${esc(s.code || ('DH'+s.id))}</h2>
+              <h2 style="margin:0;">Phiếu Thu Công Nợ — ${esc(saleCode(s))}</h2>
               <button type="button" class="secondary" onclick="exitDebtCollectMode()">← Tạo hóa đơn mới</button>
             </div>
             <div style="background:#faf6f0;border:1px solid #eadfd5;border-radius:10px;padding:12px;margin-bottom:14px;">
@@ -4991,11 +5491,11 @@ function sales(){
         const qH = vnNorm((saleHistoryFilter || '').trim());
         const listH = db.sales.slice().reverse().filter(s => {
           if(!qH) return true;
-          const hay = vnNorm((s.customer||'') + ' ' + (s.code||'') + ' DH' + s.id);
+          const hay = vnNorm((s.customer||'') + ' ' + saleCode(s) + ' ' + s.id);
           return hay.includes(qH);
         });
         return table(['Mã','Ngày','Khách','Tạm tính','Giảm giá','Tổng cộng','Đã trả','Còn nợ','Trạng thái','Thao tác'], listH.map(s=>`<tr>
-          <td>DH${s.id}</td><td>${date(s.at)}</td><td>${esc(s.customer)}</td>
+          <td><a href="javascript:void(0)" onclick="openSaleDetailModal(${s.id})" style="font-weight:700;color:var(--gold-ink);text-decoration:underline;text-underline-offset:2px;">${esc(saleCode(s))}</a></td><td>${date(s.at)}</td><td>${esc(s.customer)}</td>
           <td>${money(s.subtotal||s.total)}</td><td class="muted">${money((s.subtotal||s.total)-s.total)}</td>
           <td><b>${money(s.total)}</b></td><td>${money(s.paid||0)}</td>
           <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
@@ -5335,14 +5835,15 @@ function checkout(){
     if(x.type==='product' && !String(x.id).startsWith('custom_')){
       const prod = db.products.find(p=>p.id===x.id);
       if(prod){
-        prod.stock -= x.qty;
-        db.stockMoves.push({id:id(),at:saleAtISO,product:x.name,type:'sale',qty:-x.qty,by:user.name});
+        const _b = Number(prod.stock||0);
+        prod.stock = _b - x.qty;
+        db.stockMoves.push({id:id(),at:saleAtISO,productId:prod.id,product:x.name,type:'sale',qty:-x.qty,beforeStock:_b,afterStock:prod.stock,by:user.name});
       }
     }
   }
 
   const sid = id();
-  const sale={ id:sid, code:'DH-'+String(sid).padStart(4,'0'), at:saleAtISO, customer, customerId, items,
+  const sale={ id:sid, code:'HD'+sid, at:saleAtISO, customer, customerId, items,
     subtotal, discountType:discType, discountValue:discValue, discountAmt, total, prepaidUsed, paidCash, paid, debt, payMethod,
     status: debt>0 ? (paid>0?'partial':'debt') : 'paid',
     cost: items.reduce((s,x)=>s+x.cost*x.qty,0), by:user.name };
@@ -5384,7 +5885,7 @@ function editSaleDateModal(sid){
   if(!user || !['owner','manager'].includes(user.role)) return alert('Chỉ Chủ Spa hoặc Quản lý mới được sửa ngày hóa đơn.');
   const s = db.sales.find(x => x.id === Number(sid));
   if(!s) return;
-  modal('Sửa ngày hóa đơn · ' + (s.code || ('DH'+s.id)), `
+  modal('Sửa ngày hóa đơn · ' + saleCode(s), `
     <div class="field"><label>Khách hàng / Tổng đơn</label><input value="${esc(s.customer)} · ${money(s.total)}" disabled></div>
     <div class="field">
       <label style="color:var(--gold-ink);font-weight:700;">Ngày xuất hóa đơn mới</label>
@@ -5404,7 +5905,7 @@ function editSaleDateModal(sid){
 
 function collectDebt(sid){
   const s=db.sales.find(x=>x.id===Number(sid)); if(!s)return;
-  modal('Thu thêm · '+('DH'+s.id),`
+  modal('Thu thêm · ' + saleCode(s),`
     <div class="field"><label>Khách hàng / Hóa đơn</label><input value="${esc(s.customer)} — DH${s.id} · Tổng ${money(s.total)}" disabled></div>
     <div class="formgrid">
       <div class="field"><label>Đã thu trước</label><input value="${money(s.paid||0)}" disabled></div>
@@ -5419,11 +5920,11 @@ function collectDebt(sid){
     s.debt=Math.max(s.total-s.paid,0);
     s.status=s.debt>0?(s.paid>0?'partial':'debt'):'paid';
     s.payLog=s.payLog||[]; s.payLog.push({at:today(),amount:amt,by:user.name});
-    db.expenses.push({id:id(),at:today(),type:'income',note:`Thu nợ ${s.code||'DH'+s.id} — ${s.customer}`,amount:amt,by:user.name});
+    db.expenses.push({id:id(),at:today(),type:'income',note:`Thu nợ ${saleCode(s)} — ${s.customer}`,amount:amt,by:user.name});
   });
 }
 
-function receiptHTML(s){
+function receiptHTML(s, useCreatedTime = false){
   const shop=db.shopInfo||{};
   const cust=db.customers.find(c=>c.id===Number(s.customerId));
   const rows=(s.items||[]).map(it=>{
@@ -5439,8 +5940,8 @@ function receiptHTML(s){
     <p class="rsub">${esc(shop.address||'')}</p>
     <p class="rsub">ĐT: ${esc(shop.phone||'')}${shop.website?(' · '+esc(shop.website)):''}</p>
     <div class="rtitle">Hóa đơn bán hàng</div>
-    <p class="rmeta">Ngày in: ${date(new Date().toISOString())}</p>
-    <p class="rmeta">Mã ĐH: ${esc(s.code||('DH'+s.id))} · Ngày: ${date(s.at)}</p>
+    <p class="rmeta">Ngày in: ${date(useCreatedTime && s.at ? s.at : new Date().toISOString())}</p>
+    <p class="rmeta">Mã HĐ: ${esc(saleCode(s))} · Ngày: ${date(s.at)}</p>
     <p class="rmeta">KH: ${esc(s.customer)}${cust?(' · '+esc(cust.code)):''}${ns}</p>
     <table><thead><tr><th>DV/SP</th><th class="num">SL</th><th class="num">Giảm giá</th><th class="num">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="rtot">
@@ -5456,9 +5957,9 @@ function receiptHTML(s){
   </div>`;
 }
 
-function printInvoice(sid){
+function printInvoice(sid, useCreatedTime = false){
   const s=db.sales.find(x=>x.id===Number(sid)); if(!s)return;
-  $('#printArea').innerHTML=receiptHTML(s);
+  $('#printArea').innerHTML=receiptHTML(s, useCreatedTime);
   window.print();
 }
 
@@ -6365,7 +6866,7 @@ function debtReceiptHTML(s, opts){
     return `<tr><td>${esc(it.name)}${Number(it.qty)>1?` ×${it.qty}`:''}</td><td class="num">${it.qty}</td><td class="num">${money(it.discount||0)}</td><td class="num">${money(lt)}</td></tr>`;
   }).join('');
   const ns = cust && cust.birthYear ? ` · NS: ${esc(cust.birthYear)}` : '';
-  const reasonText = (opts.reason || '').trim() || ('Thu công nợ hóa đơn ' + (s.code || ('DH'+s.id)));
+  const reasonText = (opts.reason || '').trim() || ('Thu công nợ hóa đơn ' + saleCode(s));
 
   return `<div class="receipt">
     <h1>${esc(shop.name || 'LYMD BEAUTY')}</h1>
@@ -6373,7 +6874,7 @@ function debtReceiptHTML(s, opts){
     <p class="rsub">ĐT: ${esc(shop.phone || '')}${shop.website ? (' · ' + esc(shop.website)) : ''}</p>
     <div class="rtitle">Phiếu thu công nợ</div>
     <p class="rmeta">Ngày thu: ${date(opts.at || new Date().toISOString())}</p>
-    <p class="rmeta">Mã ĐH gốc: ${esc(s.code || ('DH'+s.id))} · Mua: ${date(s.at)}</p>
+    <p class="rmeta">Mã HĐ gốc: ${esc(saleCode(s))} · Mua: ${date(s.at)}</p>
     <p class="rmeta">KH: ${esc(s.customer)}${cust ? (' · ' + esc(cust.code)) : ''}${ns}</p>
     <p class="rmeta">Lý do thu: <b>${esc(reasonText)}</b></p>
     <table><thead><tr><th>DV/LT/SP đã mua</th><th class="num">SL</th><th class="num">Giảm giá</th><th class="num">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table>
@@ -6526,7 +7027,7 @@ function finance(){
         || db.customers.find(c => (c.name||'').toLowerCase().trim() === (s.customer||'').toLowerCase().trim());
       const phone = cust ? (cust.phone || '') : '';
       const itemsStr = (s.items || []).map(it => it.name).join(' ');
-      const hay = `${s.code||''} DH${s.id} ${s.customer||''} ${phone} ${itemsStr}`.toLowerCase();
+      const hay = `${saleCode(s)} ${s.id} ${s.customer||''} ${phone} ${itemsStr}`.toLowerCase();
       if(!hay.includes(dq)) return false;
     }
     return true;
@@ -6617,7 +7118,7 @@ function finance(){
             }).join('')}</div>`
           : '—';
         return `<tr>
-          <td><b>${esc(s.code || ('DH'+s.id))}</b></td>
+          <td><a href="javascript:void(0)" onclick="openSaleDetailModal(${s.id})" style="font-weight:700;color:var(--gold-ink);text-decoration:underline;text-underline-offset:2px;">${esc(saleCode(s))}</a></td>
           <td class="small">${date(s.at)}</td>
           <td><b>${esc(s.customer)}</b></td>
           <td class="small">${itemsHtml}</td>
@@ -6745,7 +7246,7 @@ function reports(){
 }
 function csvCell(v){return '"'+String(v??'').replace(/^[=+@\-\t\r]/,'\'$&').replace(/"/g,'""')+'"'}
 function download(name,content,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function exportCSV(){const rows=[['Mã ĐH','Ngày','Khách','Tạm tính','Giảm giá','Tổng cộng','Đã trả','Còn nợ','Phương thức','Trạng thái','Giá vốn','Người tạo'],...db.sales.map(x=>[x.code||('DH'+x.id),x.at,x.customer,x.subtotal||x.total,(x.subtotal||x.total)-x.total,x.total,x.paid||0,x.debt||0,x.payMethod||'',saleStatusLabel(x),x.cost,x.by])];download('hoa_don_spa.csv','\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+function exportCSV(){const rows=[['Mã HĐ','Ngày','Khách','Tạm tính','Giảm giá','Tổng cộng','Đã trả','Còn nợ','Phương thức','Trạng thái','Giá vốn','Người tạo'],...db.sales.map(x=>[x.code||('DH'+x.id),x.at,x.customer,x.subtotal||x.total,(x.subtotal||x.total)-x.total,x.total,x.paid||0,x.debt||0,x.payMethod||'',saleStatusLabel(x),x.cost,x.by])];download('hoa_don_spa.csv','\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
 
 function users(){
   if(user.role!=='owner')return;
