@@ -993,7 +993,7 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
 
 /* Phieu in POS 80mm */
 #printArea{display:none}
-.receipt{width:80mm;margin:0 auto;font-family:Arial,Tahoma,"Segoe UI",sans-serif;font-size:13px;font-weight:600;color:#000 !important;line-height:1.45;-webkit-font-smoothing:none;text-rendering:geometricPrecision}
+.receipt{width:100%;max-width:74mm;margin:0 auto;box-sizing:border-box;font-family:Arial,Tahoma,"Segoe UI",sans-serif;font-size:13px;font-weight:600;color:#000 !important;line-height:1.45;-webkit-font-smoothing:none;text-rendering:geometricPrecision}
 .receipt *{color:#000 !important}
 .receipt h1{font-size:18px;font-weight:800;text-align:center;margin:0 0 3px;letter-spacing:.3px}
 .receipt .rsub{text-align:center;font-size:12px;font-weight:600;margin:1px 0}
@@ -1009,13 +1009,38 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
 .receipt .rtot{margin-top:7px;font-size:13px;font-weight:600}
 .receipt .rtot .money-row{border-bottom:1px dashed #000;padding:4px 0;font-size:13px}
 .receipt .rtot .money-row.total{border-bottom:2px solid #000;font-size:15px;font-weight:800}
+.receipt .r-sec-head{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:4px 0;margin-top:8px;font-size:12px;font-weight:800;text-transform:uppercase}
+.receipt .r-items{margin-bottom:2px}
+.receipt .r-item{padding:5px 0;border-bottom:1px dashed #000}
+.receipt .r-item:last-child{border-bottom:1px solid #000}
+.receipt .r-item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.35;width:100%}
+.receipt .r-item-name{font-weight:700;word-break:break-word;overflow-wrap:anywhere;min-width:0;flex:1}
+.receipt .r-item-total{font-weight:800;white-space:nowrap;text-align:right}
+.receipt .r-item-sub{font-size:11.5px;font-weight:600;margin-top:2px;line-height:1.35}
 .receipt .rfoot{display:flex;justify-content:space-between;margin-top:22px;font-size:12.5px;font-weight:700;text-align:center}
 .receipt .rfoot div{width:46%}
+
+/* Modal Xem truoc bill Full View */
+#printPreviewOverlay{position:fixed;inset:0;z-index:9999;background:rgba(24,20,16,.84);backdrop-filter:blur(4px);display:none;flex-direction:column}
+#printPreviewOverlay.open{display:flex}
+.pp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#1f1b18;color:#f7f2eb;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0;flex-wrap:wrap}
+.pp-title{font-weight:700;font-size:14px;color:#f7f2eb !important;display:flex;align-items:center;gap:8px}
+.pp-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pp-btn{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#f7f2eb;padding:6px 11px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s}
+.pp-btn:hover{background:rgba(255,255,255,.16)}
+.pp-btn.active{background:#a57c52;border-color:#a57c52;color:#fff}
+.pp-btn.primary{background:#c58b52;border-color:#c58b52;color:#fff;font-weight:700;padding:7px 15px}
+.pp-btn.primary:hover{background:#b57b42}
+.pp-zoom-lbl{font-size:12px;color:#d6cdc2;min-width:44px;text-align:center;font-weight:600}
+.pp-stage{flex:1;overflow:auto;display:block;text-align:center;padding:20px}
+.pp-paper{display:inline-block;text-align:left;width:80mm;max-width:100%;box-sizing:border-box;background:#fff;padding:4mm 4mm;border-radius:3px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.pp-paper .receipt{width:100% !important;max-width:100% !important;margin:0 !important}
+
 @page{size:80mm auto;margin:2mm}
 @media print{
-  body,html{overflow:visible !important;background:#FFFFFF !important;margin:0 !important}
+  html,body{zoom:1 !important;overflow:visible !important;background:#FFFFFF !important;margin:0 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .shell{position:static !important;display:block !important;height:auto !important;overflow:visible !important;padding:0 !important;background:#FFFFFF !important}
-  .sidebar,.top,.mobile-bottom-nav,.mobile-drawer-overlay,#app,#modalRoot,#waitHoverPopover{display:none !important}
+  .sidebar,.top,.mobile-bottom-nav,.mobile-drawer-overlay,#app,#modalRoot,#waitHoverPopover,#printPreviewOverlay{display:none !important}
   .main,#content{position:static !important;display:block !important;height:auto !important;overflow:visible !important;padding:0 !important;border:0 !important}
   #printArea{display:block !important;width:100%}
   .receipt{width:100%;max-width:76mm;margin:0 auto}
@@ -5148,8 +5173,7 @@ function confirmAndPrintPrepaidTopup(){
   prepaidTopupDraft = null;
   save();
   sales();
-  $('#printArea').innerHTML = prepaidTopupReceiptHTML(receiptData);
-  setTimeout(() => window.print(), 100);
+  openPrintPreview(prepaidTopupReceiptHTML(receiptData), `Hóa đơn nạp thẻ ${topupCode}`);
 }
 
 function refundPackageModal(pkgId, custId){
@@ -6694,9 +6718,20 @@ function collectDebt(sid){
 function receiptHTML(s, useCreatedTime = false){
   const shop=db.shopInfo||{};
   const cust=db.customers.find(c=>c.id===Number(s.customerId));
-  const rows=(s.items||[]).map(it=>{
-    const lt=it.lineTotal!=null?it.lineTotal:Math.max((Number(it.price||0)*Number(it.qty||1))-Number(it.discount||0),0);
-    return `<tr><td>${esc(it.name)}${Number(it.qty)>1?` <span class="muted">×${it.qty}</span>`:''}</td><td class="num">${it.qty}</td><td class="num">${money(it.discount||0)}</td><td class="num">${money(lt)}</td></tr>`;
+  const itemsHTML=(s.items||[]).map((it, idx)=>{
+    const qty=Number(it.qty||1);
+    const unitPrice=Number(it.price||0);
+    const disc=Number(it.discount||0);
+    const lt=it.lineTotal!=null?it.lineTotal:Math.max((unitPrice*qty)-disc,0);
+    const subParts=[`SL: ${qty}`, `Giá: ${money(unitPrice)}`];
+    if(disc>0) subParts.push(`Giảm: ${money(disc)}`);
+    return `<div class="r-item">
+      <div class="r-item-top">
+        <span class="r-item-name">${idx+1}. ${esc(it.name)}</span>
+        <span class="r-item-total">${money(lt)}</span>
+      </div>
+      <div class="r-item-sub">${subParts.join(' · ')}</div>
+    </div>`;
   }).join('');
   const discRow = s.discountAmt>0
     ? `<div class="money-row"><span>Giảm giá dịch vụ${s.discountType==='pct'?` (+${s.discountValue}%)`:''}</span><b>-${money(s.discountAmt)}</b></div>`
@@ -6710,24 +6745,127 @@ function receiptHTML(s, useCreatedTime = false){
     <p class="rmeta">Ngày in: ${date(useCreatedTime && s.at ? s.at : new Date().toISOString())}</p>
     <p class="rmeta">Mã HĐ: ${esc(saleCode(s))} · Ngày: ${date(s.at)}</p>
     <p class="rmeta">KH: ${esc(s.customer)}${cust?(' · '+esc(cust.code)):''}${ns}</p>
-    <table><thead><tr><th>DV/SP</th><th class="num">SL</th><th class="num">Giảm giá</th><th class="num">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="r-sec-head"><span>DV / Sản phẩm</span><span>Thành tiền</span></div>
+    <div class="r-items">${itemsHTML}</div>
     <div class="rtot">
       <div class="money-row"><span>Tạm tính</span><b>${money(s.subtotal!=null?s.subtotal:s.total)}</b></div>
       ${discRow}
       <div class="money-row"><span>VAT</span><b>+0% · 0 đ</b></div>
       <div class="money-row total"><span>Tổng cộng</span><b>${money(s.total)}</b></div>
       ${Number(s.prepaidUsed||0)>0 ? `<div class="money-row"><span>Trừ thẻ trả trước</span><b>-${money(s.prepaidUsed)}</b></div>` : ''}
-      <div class="money-row"><span>Phương thức: ${esc(s.payMethod||'Tiền mặt')}</span><b>Thanh toán ${money(s.prepaidUsed ? (s.paidCash||0) : (s.paid||0))}</b></div>
+      <div class="money-row"><span>TT (${esc(s.payMethod||'Tiền mặt')})</span><b>${money(s.prepaidUsed ? (s.paidCash||0) : (s.paid||0))}</b></div>
       <div class="money-row total"><span>Còn lại</span><b>${money(s.debt||0)}</b></div>
     </div>
     <div class="rfoot"><div>Chữ ký khách hàng</div><div>Thu ngân</div></div>
   </div>`;
 }
 
+let _ppZoomMode = 'fit';
+let _ppZoomVal = 1.5;
+
+function ensurePrintPreviewOverlay(){
+  let ov = document.getElementById('printPreviewOverlay');
+  if(ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'printPreviewOverlay';
+  ov.innerHTML = `
+    <div class="pp-bar">
+      <div class="pp-title">🧾 <span id="ppTitleText">Xem trước hóa đơn (80mm)</span></div>
+      <div class="pp-controls">
+        <button type="button" class="pp-btn active" id="ppBtnFit" onclick="setPreviewZoom('fit')">Full View</button>
+        <button type="button" class="pp-btn" id="ppBtn100" onclick="setPreviewZoom(1)">100%</button>
+        <button type="button" class="pp-btn" onclick="stepPreviewZoom(-0.2)" title="Thu nhỏ">−</button>
+        <span class="pp-zoom-lbl" id="ppZoomLbl">100%</span>
+        <button type="button" class="pp-btn" onclick="stepPreviewZoom(0.2)" title="Phóng to">+</button>
+        <button type="button" class="pp-btn primary" onclick="triggerNativePrint()">🖨️ In bill ngay</button>
+        <button type="button" class="pp-btn" onclick="closePrintPreview()">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="pp-stage" id="ppStage" onclick="if(event.target===this) closePrintPreview()">
+      <div class="pp-paper" id="ppPaper"></div>
+    </div>
+  `;
+  document.body.appendChild(ov);
+  window.addEventListener('resize', () => {
+    if(ov.classList.contains('open') && _ppZoomMode === 'fit') applyPreviewZoom();
+  });
+  return ov;
+}
+
+function applyPreviewZoom(){
+  const stage = document.getElementById('ppStage');
+  const paper = document.getElementById('ppPaper');
+  const lbl = document.getElementById('ppZoomLbl');
+  const btnFit = document.getElementById('ppBtnFit');
+  const btn100 = document.getElementById('ppBtn100');
+  if(!stage || !paper) return;
+
+  paper.style.zoom = '1';
+  const pw = paper.offsetWidth || 302;
+  const ph = paper.offsetHeight || 500;
+  const sw = Math.max(stage.clientWidth - 44, 200);
+  const sh = Math.max(stage.clientHeight - 44, 200);
+
+  let s = _ppZoomVal;
+  if(_ppZoomMode === 'fit'){
+    const fitW = sw / pw;
+    const fitH = sh / ph;
+    if(fitH >= 1.1){
+      s = Math.min(fitW, fitH, 2.5);
+    }else{
+      s = Math.min(fitW, Math.max(1.45, Math.min(fitW, 2.1)));
+    }
+    s = Math.max(0.8, Math.round(s * 100) / 100);
+    _ppZoomVal = s;
+  }
+
+  paper.style.zoom = String(s);
+  if(lbl) lbl.textContent = `${Math.round(s * 100)}%`;
+  if(btnFit) btnFit.classList.toggle('active', _ppZoomMode === 'fit');
+  if(btn100) btn100.classList.toggle('active', _ppZoomMode === 'manual' && Math.abs(s - 1) < 0.01);
+}
+
+function setPreviewZoom(modeOrVal){
+  if(modeOrVal === 'fit'){
+    _ppZoomMode = 'fit';
+  }else{
+    _ppZoomMode = 'manual';
+    _ppZoomVal = Math.min(3.5, Math.max(0.5, Number(modeOrVal) || 1));
+  }
+  applyPreviewZoom();
+}
+
+function stepPreviewZoom(delta){
+  _ppZoomMode = 'manual';
+  _ppZoomVal = Math.min(3.5, Math.max(0.5, Math.round((_ppZoomVal + delta) * 100) / 100));
+  applyPreviewZoom();
+}
+
+function openPrintPreview(html, titleText = 'Xem trước hóa đơn (80mm)'){
+  const pa = $('#printArea');
+  if(pa) pa.innerHTML = html;
+  const ov = ensurePrintPreviewOverlay();
+  const titleEl = document.getElementById('ppTitleText');
+  if(titleEl) titleEl.textContent = titleText;
+  const paper = document.getElementById('ppPaper');
+  if(paper) paper.innerHTML = html;
+  _ppZoomMode = 'fit';
+  ov.classList.add('open');
+  requestAnimationFrame(() => applyPreviewZoom());
+}
+
+function closePrintPreview(){
+  const ov = document.getElementById('printPreviewOverlay');
+  if(ov) ov.classList.remove('open');
+}
+
+function triggerNativePrint(){
+  window.print();
+}
+
 function printInvoice(sid, useCreatedTime = false){
   const s=db.sales.find(x=>x.id===Number(sid)); if(!s)return;
-  $('#printArea').innerHTML=receiptHTML(s, useCreatedTime);
-  window.print();
+  openPrintPreview(receiptHTML(s, useCreatedTime), `Hóa đơn ${saleCode(s)}`);
 }
 
 
@@ -6948,8 +7086,7 @@ function giftBoxReceiptHTML(gb){
 function printGiftBoxInvoice(gbid){
   const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
   if(!gb) return;
-  $('#printArea').innerHTML = giftBoxReceiptHTML(gb);
-  window.print();
+  openPrintPreview(giftBoxReceiptHTML(gb), `Hóa đơn Gift Box ${gb.code || ''}`);
 }
 
 function gbStatusOf(g){
@@ -7628,9 +7765,20 @@ function debtReceiptHTML(s, opts){
   const shop = db.shopInfo || {};
   const cust = db.customers.find(c => c.id === Number(s.customerId))
     || db.customers.find(c => (c.name||'').toLowerCase().trim() === (s.customer||'').toLowerCase().trim());
-  const rows = (s.items || []).map(it => {
-    const lt = it.lineTotal != null ? it.lineTotal : Math.max((Number(it.price||0)*Number(it.qty||1)) - Number(it.discount||0), 0);
-    return `<tr><td>${esc(it.name)}${Number(it.qty)>1?` ×${it.qty}`:''}</td><td class="num">${it.qty}</td><td class="num">${money(it.discount||0)}</td><td class="num">${money(lt)}</td></tr>`;
+  const itemsHTML = (s.items || []).map((it, idx) => {
+    const qty = Number(it.qty || 1);
+    const unitPrice = Number(it.price || 0);
+    const disc = Number(it.discount || 0);
+    const lt = it.lineTotal != null ? it.lineTotal : Math.max((unitPrice * qty) - disc, 0);
+    const subParts = [`SL: ${qty}`, `Giá: ${money(unitPrice)}`];
+    if(disc > 0) subParts.push(`Giảm: ${money(disc)}`);
+    return `<div class="r-item">
+      <div class="r-item-top">
+        <span class="r-item-name">${idx + 1}. ${esc(it.name)}</span>
+        <span class="r-item-total">${money(lt)}</span>
+      </div>
+      <div class="r-item-sub">${subParts.join(' · ')}</div>
+    </div>`;
   }).join('');
   const ns = cust && cust.birthYear ? ` · NS: ${esc(cust.birthYear)}` : '';
   const reasonText = (opts.reason || '').trim() || ('Thu công nợ hóa đơn ' + saleCode(s));
@@ -7644,11 +7792,12 @@ function debtReceiptHTML(s, opts){
     <p class="rmeta">Mã HĐ gốc: ${esc(saleCode(s))} · Mua: ${date(s.at)}</p>
     <p class="rmeta">KH: ${esc(s.customer)}${cust ? (' · ' + esc(cust.code)) : ''}${ns}</p>
     <p class="rmeta">Lý do thu: <b>${esc(reasonText)}</b></p>
-    <table><thead><tr><th>DV/LT/SP đã mua</th><th class="num">SL</th><th class="num">Giảm giá</th><th class="num">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="r-sec-head"><span>DV / LT / SP đã mua</span><span>Thành tiền</span></div>
+    <div class="r-items">${itemsHTML}</div>
     <div class="rtot">
       <div class="money-row"><span>Tổng hóa đơn gốc</span><b>${money(s.total)}</b></div>
       <div class="money-row"><span>Đã thanh toán trước đó</span><b>${money(opts.paidBefore)}</b></div>
-      <div class="money-row"><span>Phương thức thu</span><b>${esc(opts.method || 'Tiền mặt')}</b></div>
+      <div class="money-row"><span>TT (${esc(opts.method || 'Tiền mặt')})</span><b>${money(opts.amount)}</b></div>
       <div class="money-row total"><span>Thu lần này</span><b>${money(opts.amount)}</b></div>
       <div class="money-row total"><span>Còn nợ lại</span><b>${money(opts.remainingAfter)}</b></div>
     </div>
@@ -7657,8 +7806,7 @@ function debtReceiptHTML(s, opts){
 }
 
 function printDebtReceiptData(s, opts){
-  $('#printArea').innerHTML = debtReceiptHTML(s, opts);
-  window.print();
+  openPrintPreview(debtReceiptHTML(s, opts), `Phiếu thu công nợ ${saleCode(s)}`);
 }
 
 function printDebtReceiptPreview(sid){
