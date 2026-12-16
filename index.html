@@ -1057,6 +1057,53 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
   *,*::before,*::after{scroll-behavior:auto !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   .reveal-item{animation:none}
 }
+
+/* SlotText cho KPI Tong quan */
+.slot-wrap{display:inline-flex;align-items:baseline;white-space:pre;font-variant-numeric:tabular-nums;line-height:1.15}
+.slot-reel{display:inline-block;height:1.15em;line-height:1.15em;overflow:hidden;vertical-align:bottom;position:relative}
+.slot-strip{
+  display:flex;flex-direction:column;will-change:transform,filter;
+  transition:transform var(--slot-dur,850ms) cubic-bezier(0.16,1,0.3,1) var(--slot-delay,0ms),
+             filter 240ms ease;
+}
+.slot-strip.spinning{filter:blur(0.9px)}
+.slot-cell{height:1.15em;line-height:1.15em;display:block;text-align:center;flex-shrink:0}
+.dash-bar-anim{
+  transform-box:fill-box;transform-origin:50% 100%;
+  transform:scaleY(0);
+  transition:transform 780ms cubic-bezier(0.16,1,0.3,1) var(--bar-delay,0ms);
+}
+.dash-bar-anim.is-in{transform:scaleY(1)}
+.dash-line-anim{
+  stroke-dasharray:1000;stroke-dashoffset:1000;
+  transition:stroke-dashoffset 980ms cubic-bezier(0.16,1,0.3,1) 120ms;
+}
+.dash-line-anim.is-in{stroke-dashoffset:0}
+.dash-dot-anim{
+  transform-box:fill-box;transform-origin:50% 50%;
+  opacity:0;transform:scale(0);
+  transition:transform 480ms cubic-bezier(0.16,1,0.3,1) var(--dot-delay,180ms),
+             opacity 320ms ease var(--dot-delay,180ms);
+}
+.dash-dot-anim.is-in{opacity:1;transform:scale(1)}
+.dash-donut-arc{
+  transition:stroke-dasharray 860ms cubic-bezier(0.16,1,0.3,1) var(--arc-delay,0ms);
+}
+.hbar-fill.dash-hbar-anim{
+  width:0%;
+  transition:width 820ms cubic-bezier(0.16,1,0.3,1) var(--hbar-delay,0ms);
+}
+.dash-row-anim{
+  opacity:0;transform:translateY(8px);
+  transition:opacity 480ms cubic-bezier(0.16,1,0.3,1) var(--row-delay,0ms),
+             transform 520ms cubic-bezier(0.16,1,0.3,1) var(--row-delay,0ms);
+}
+.dash-row-anim.is-in{opacity:1;transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){
+  .slot-strip,.dash-bar-anim,.dash-line-anim,.dash-dot-anim,.dash-donut-arc,.hbar-fill.dash-hbar-anim,.dash-row-anim{
+    transition:none !important;filter:none !important;transform:none !important;opacity:1 !important;stroke-dashoffset:0 !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -2139,11 +2186,12 @@ function dashBarChartSVG(buckets){
     const xExp = cx + 1;
     const tip = `${b.fullLabel}&#10;Doanh số: ${money(b.rev)}&#10;Thực thu: ${money(b.cash)}&#10;Chi phí: ${money(b.exp)}`;
 
+    const bDelay = Math.round(idx * (buckets.length > 15 ? 16 : 32));
     barsSvg += `<g>
       <title>${tip}</title>
-      <rect x="${xRev}" y="${padT + ch - hRev}" width="${barW}" height="${Math.max(hRev, b.rev>0?2:0)}" rx="3" fill="#A87B4F"/>
-      <rect x="${xExp}" y="${padT + ch - hExp}" width="${barW}" height="${Math.max(hExp, b.exp>0?2:0)}" rx="3" fill="#c24c50" opacity="0.85"/>
-      <circle cx="${cx}" cy="${padT + ch - (b.cash / niceMax) * ch}" r="${buckets.length>15?2.5:3.5}" fill="#238267"/>
+      <rect class="dash-bar-anim" style="--bar-delay:${bDelay}ms;" x="${xRev}" y="${padT + ch - hRev}" width="${barW}" height="${Math.max(hRev, b.rev>0?2:0)}" rx="3" fill="#A87B4F"/>
+      <rect class="dash-bar-anim" style="--bar-delay:${bDelay + 45}ms;" x="${xExp}" y="${padT + ch - hExp}" width="${barW}" height="${Math.max(hExp, b.exp>0?2:0)}" rx="3" fill="#c24c50" opacity="0.85"/>
+      <circle class="dash-dot-anim" style="--dot-delay:${bDelay + 180}ms;" cx="${cx}" cy="${padT + ch - (b.cash / niceMax) * ch}" r="${buckets.length>15?2.5:3.5}" fill="#238267"/>
       ${b.showLabel ? `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#6b4a30">${b.label}</text>` : ''}
     </g>`;
   });
@@ -2156,7 +2204,7 @@ function dashBarChartSVG(buckets){
 
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;">
     ${gridSvg}
-    <polyline fill="none" stroke="#238267" stroke-width="2" points="${pts}" opacity="0.85"/>
+    <polyline class="dash-line-anim" pathLength="1000" fill="none" stroke="#238267" stroke-width="2" points="${pts}" opacity="0.85"/>
     ${barsSvg}
   </svg>`;
 }
@@ -2168,10 +2216,10 @@ function dashDonutSVG(slices){
   }
   const R = 52, r = 32, cx = 66, cy = 66, C = 2 * Math.PI * R;
   let offset = 0;
-  const arcs = slices.filter(s=>s.val>0).map(s => {
+  const arcs = slices.filter(s=>s.val>0).map((s, idx) => {
     const frac = s.val / total;
     const dash = frac * C;
-    const el = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="transparent" stroke="${s.color}" stroke-width="${R-r}" stroke-dasharray="${dash} ${C-dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"><title>${s.label}: ${money(s.val)} (${Math.round(frac*100)}%)</title></circle>`;
+    const el = `<circle class="dash-donut-arc" data-dash="${dash} ${C-dash}" style="--arc-delay:${idx * 95}ms;" cx="${cx}" cy="${cy}" r="${R}" fill="transparent" stroke="${s.color}" stroke-width="${R-r}" stroke-dasharray="0 ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"><title>${s.label}: ${money(s.val)} (${Math.round(frac*100)}%)</title></circle>`;
     offset += dash;
     return el;
   }).join('');
@@ -2221,6 +2269,70 @@ function dashboardToolsMarkup(years){
     </div>
   </div>`;
 }
+window._prevDashKpi = window._prevDashKpi || {};
+
+function slotTextHtml(key, nextStr){
+  const prevStr = window._prevDashKpi[key];
+  window._prevDashKpi[key] = nextStr;
+  if(!prevStr || prevStr === nextStr) return esc(nextStr);
+
+  const nextChars = [...nextStr];
+  const prevChars = [...prevStr];
+  const offset = nextChars.length - prevChars.length;
+  let reelOrder = 0;
+
+  return `<span class="slot-wrap" data-slot-anim="1">${nextChars.map((ch, i) => {
+    const pIdx = i - offset;
+    const pCh = (pIdx >= 0 && pIdx < prevChars.length) ? prevChars[pIdx] : '';
+    const isDigit = /\d/.test(ch);
+    if(!isDigit || ch === pCh) return `<span>${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`;
+
+    const fromD = /\d/.test(pCh) ? Number(pCh) : 0;
+    const toD = Number(ch);
+    const steps = [];
+    // 1 extra full turn (spins = 1) giong demo UiArc: bat dau nhanh, ha canh mem khong lo da
+    let cur = fromD;
+    steps.push(cur);
+    const dist = (toD - fromD + 10) % 10;
+    const totalSteps = 10 + dist;
+    for(let s = 1; s <= totalSteps; s++){
+      cur = (cur + 1) % 10;
+      steps.push(cur);
+    }
+    const targetIdx = steps.length - 1;
+    const delay = reelOrder * 45;
+    reelOrder++;
+    return `<span class="slot-reel"><span class="slot-strip spinning" data-target="${targetIdx}" data-dur="850" data-delay="${delay}" style="--slot-dur:850ms;--slot-delay:${delay}ms;transform:translateY(0);">${steps.map(d => `<span class="slot-cell">${d}</span>`).join('')}</span></span>`;
+  }).join('')}</span>`;
+}
+
+function runDashSlotAnims(){
+  const strips = document.querySelectorAll('.slot-strip[data-target]');
+  const bars = document.querySelectorAll('.dash-bar-anim, .dash-line-anim, .dash-dot-anim, .dash-row-anim');
+  const arcs = document.querySelectorAll('.dash-donut-arc[data-dash]');
+  const hbars = document.querySelectorAll('.dash-hbar-anim[data-w]');
+  if(!strips.length && !bars.length && !arcs.length && !hbars.length) return;
+
+  strips.forEach(el => { void el.offsetHeight; });
+  hbars.forEach(el => { void el.offsetWidth; });
+  bars.forEach(el => { void el.getBoundingClientRect(); });
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      strips.forEach(el => {
+        const idx = Number(el.dataset.target || 0);
+        const dur = Number(el.dataset.dur || 850);
+        const delay = Number(el.dataset.delay || 0);
+        el.style.transform = `translateY(-${idx * 1.15}em)`;
+        setTimeout(() => el.classList.remove('spinning'), Math.round(dur * 0.72) + delay);
+      });
+      bars.forEach(el => el.classList.add('is-in'));
+      arcs.forEach(el => { el.setAttribute('stroke-dasharray', el.dataset.dash); });
+      hbars.forEach(el => { el.style.width = el.dataset.w; });
+    });
+  });
+}
+
 function dashboard(){
   const years = dashAvailableYears();
   if(!years.includes(Number(dashYear))) dashYear = years[0];
@@ -2375,13 +2487,13 @@ function dashboard(){
 
       <div class="dash-kpis">
         <div class="kpi-card blue" style="cursor:pointer;" onclick="go('calendar')" title="Bấm để mở Lịch hẹn">
-          <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${aptRate}% hoàn thành</span></div>
-          <div class="kpi-val">${aptDone} / ${aptTotal} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
-          <div class="kpi-sub">Đang chờ sắp lịch: <b>${waitPkgs.length}</b> gói liệu trình</div>
+          <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${slotTextHtml('st_apt_rate', aptRate + '%')} hoàn thành</span></div>
+          <div class="kpi-val">${slotTextHtml('st_apt_done', String(aptDone))} / ${slotTextHtml('st_apt_tot', String(aptTotal))} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
+          <div class="kpi-sub">Đang chờ sắp lịch: <b>${slotTextHtml('st_wait', String(waitPkgs.length))}</b> gói liệu trình</div>
         </div>
         <div class="kpi-card purple" style="cursor:pointer;" onclick="go('products_services')">
-          <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${db.customers.length} khách</span></div>
-          <div class="kpi-val ${lowProducts.length?'bad':'good'}">${lowProducts.length} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
+          <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${slotTextHtml('st_cust', String(db.customers.length))} khách</span></div>
+          <div class="kpi-val ${lowProducts.length?'bad':'good'}">${slotTextHtml('st_low', String(lowProducts.length))} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
           <div class="kpi-sub">Tổng mặt hàng: ${db.products.length} SP · ${db.services.length} DV · ${db.treatments.length} LT</div>
         </div>
       </div>
@@ -2395,6 +2507,7 @@ function dashboard(){
       </div>
     `;
     {const host=$('#dashboardHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',dashboardTools);}}
+    runDashSlotAnims();
     return;
   }
 
@@ -2402,33 +2515,33 @@ function dashboard(){
     ${window.innerWidth<=1050?dashboardTools:""}
     <div class="dash-kpis">
       <div class="kpi-card">
-        <div class="kpi-title"><span>Doanh số hóa đơn</span><span>${periodSales.length} đơn</span></div>
-        <div class="kpi-val">${money(revenue)}</div>
-        <div class="kpi-sub">Giá vốn ước tính: ${money(cogs)}</div>
+        <div class="kpi-title"><span>Doanh số hóa đơn</span><span>${slotTextHtml('rev_cnt', String(periodSales.length))} đơn</span></div>
+        <div class="kpi-val">${slotTextHtml('rev', money(revenue))}</div>
+        <div class="kpi-sub">Giá vốn ước tính: ${slotTextHtml('cogs', money(cogs))}</div>
       </div>
       <div class="kpi-card green">
         <div class="kpi-title"><span>Thực thu tiền về</span><span>Tiền mặt / CK</span></div>
-        <div class="kpi-val good">${money(realCashIn)}</div>
-        <div class="kpi-sub">Trả khi mua: ${money(cashFromSales)} · Thu nợ: ${money(cashFromPayLog)}</div>
+        <div class="kpi-val good">${slotTextHtml('cash', money(realCashIn))}</div>
+        <div class="kpi-sub">Trả khi mua: ${slotTextHtml('cash_sales', money(cashFromSales))} · Thu nợ: ${slotTextHtml('cash_debt', money(cashFromPayLog))}</div>
       </div>
       <div class="kpi-card red">
-        <div class="kpi-title"><span>Chi phí vận hành</span><span>${periodExpenses.filter(x=>x.type==='expense').length} phiếu chi</span></div>
-        <div class="kpi-val bad">${money(opExpense)}</div>
-        <div class="kpi-sub">Lãi ước tính: <b class="${estProfit>=0?'good':'bad'}">${money(estProfit)}</b></div>
+        <div class="kpi-title"><span>Chi phí vận hành</span><span>${slotTextHtml('exp_cnt', String(periodExpenses.filter(x=>x.type==='expense').length))} phiếu chi</span></div>
+        <div class="kpi-val bad">${slotTextHtml('exp', money(opExpense))}</div>
+        <div class="kpi-sub">Lãi ước tính: <b class="${estProfit>=0?'good':'bad'}">${slotTextHtml('profit', money(estProfit))}</b></div>
       </div>
       <div class="kpi-card red" style="cursor:pointer;" onclick="go('finance')" title="Bấm để xem chi tiết Thu công nợ">
         <div class="kpi-title"><span>Tổng công nợ phải thu</span><span>Xem chi tiết</span></div>
-        <div class="kpi-val ${totalDebtAll>0?'bad':'good'}">${money(totalDebtAll)}</div>
-        <div class="kpi-sub">Phát sinh từ đơn kỳ này: ${money(periodDebt)}</div>
+        <div class="kpi-val ${totalDebtAll>0?'bad':'good'}">${slotTextHtml('debt_all', money(totalDebtAll))}</div>
+        <div class="kpi-sub">Phát sinh từ đơn kỳ này: ${slotTextHtml('debt_period', money(periodDebt))}</div>
       </div>
       <div class="kpi-card blue" style="cursor:pointer;" onclick="go('calendar')" title="Bấm để mở Lịch hẹn">
-        <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${aptRate}% hoàn thành</span></div>
-        <div class="kpi-val">${aptDone} / ${aptTotal} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
-        <div class="kpi-sub">Đang chờ sắp lịch: <b>${waitPkgs.length}</b> gói liệu trình</div>
+        <div class="kpi-title"><span>Lịch hẹn & Thực hiện</span><span>${slotTextHtml('apt_rate', aptRate + '%')} hoàn thành</span></div>
+        <div class="kpi-val">${slotTextHtml('apt_done', String(aptDone))} / ${slotTextHtml('apt_tot', String(aptTotal))} <span style="font-size:14px;font-weight:600;color:var(--muted);">buổi</span></div>
+        <div class="kpi-sub">Đang chờ sắp lịch: <b>${slotTextHtml('wait_pkgs', String(waitPkgs.length))}</b> gói liệu trình</div>
       </div>
       <div class="kpi-card purple" style="cursor:pointer;" onclick="go('products_services')">
-        <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${db.customers.length} khách</span></div>
-        <div class="kpi-val ${lowProducts.length?'bad':'good'}">${lowProducts.length} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
+        <div class="kpi-title"><span>Khách hàng & Tồn kho</span><span>${slotTextHtml('cust_cnt', String(db.customers.length))} khách</span></div>
+        <div class="kpi-val ${lowProducts.length?'bad':'good'}">${slotTextHtml('low_prod', String(lowProducts.length))} <span style="font-size:14px;font-weight:600;color:var(--muted);">SP tồn thấp</span></div>
         <div class="kpi-sub">Tổng mặt hàng: ${db.products.length} SP · ${db.services.length} DV · ${db.treatments.length} LT</div>
       </div>
     </div>
@@ -2455,11 +2568,11 @@ function dashboard(){
         ])}
         <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);">
           <h3 style="margin-bottom:10px;">Chi phí theo danh mục</h3>
-          ${expCats.length ? expCats.slice(0,5).map(([cat, amt])=>{
+          ${expCats.length ? expCats.slice(0,5).map(([cat, amt], idx)=>{
             const pct = opExpense ? Math.round((amt/opExpense)*100) : 0;
-            return `<div class="hbar-row">
+            return `<div class="hbar-row dash-row-anim" style="--row-delay:${idx * 55}ms;">
               <div class="hbar-top"><span>${esc(cat)}</span><b>${money(amt)} (${pct}%)</b></div>
-              <div class="hbar-track"><div class="hbar-fill" style="width:${pct}%;background:#c24c50;"></div></div>
+              <div class="hbar-track"><div class="hbar-fill dash-hbar-anim" data-w="${pct}%" style="width:0%;--hbar-delay:${idx * 65}ms;background:#c24c50;"></div></div>
             </div>`;
           }).join('') : '<p class="muted small">Chưa có chi phí phát sinh trong kỳ này.</p>'}
         </div>
@@ -2470,12 +2583,12 @@ function dashboard(){
       <div class="box">
         <h2>Top Dịch vụ / Sản phẩm bán chạy</h2>
         ${topItems.length ? topItems.map((it, idx)=>`
-          <div class="line" style="border-bottom:1px dashed #efe7df;padding-bottom:6px;margin:6px 0;">
+          <div class="line dash-row-anim" style="--row-delay:${idx * 45}ms;border-bottom:1px dashed #efe7df;padding-bottom:6px;margin:6px 0;">
             <div style="min-width:0;flex:1;">
               <b>${idx+1}. ${esc(it.name)}</b>
               <div class="muted small">${it.type==='product'?'Mỹ phẩm':it.type==='treatment'?'Liệu trình':'Dịch vụ'} · SL: ${it.qty}</div>
             </div>
-            <b style="color:var(--gold);white-space:nowrap;">${money(Math.round(it.rev))}</b>
+            <b style="color:var(--gold);white-space:nowrap;">${slotTextHtml('top_it_' + idx, money(Math.round(it.rev)))}</b>
           </div>
         `).join('') : '<p class="muted small">Chưa có giao dịch trong kỳ này.</p>'}
       </div>
@@ -2483,18 +2596,18 @@ function dashboard(){
       <div class="box">
         <h2>Hiệu suất Bác sĩ / KTV & Top Khách</h2>
         <h3 style="margin-bottom:8px;color:#5c4638;">Theo lịch hẹn (${periodLabel})</h3>
-        ${staffPerf.length ? staffPerf.map(st=>{
+        ${staffPerf.length ? staffPerf.map((st, idx)=>{
           const p = st.total ? Math.round((st.done/st.total)*100) : 0;
-          return `<div class="hbar-row">
+          return `<div class="hbar-row dash-row-anim" style="--row-delay:${idx * 50}ms;">
             <div class="hbar-top"><b>${esc(st.staff)}</b><span>${st.done}/${st.total} buổi (${p}%)</span></div>
-            <div class="hbar-track"><div class="hbar-fill" style="width:${p}%;background:var(--green);"></div></div>
+            <div class="hbar-track"><div class="hbar-fill dash-hbar-anim" data-w="${p}%" style="width:0%;--hbar-delay:${idx * 65}ms;background:var(--green);"></div></div>
           </div>`;
         }).join('') : '<p class="muted small">Chưa có lịch hẹn trong kỳ.</p>'}
         <h3 style="margin:14px 0 8px;color:#5c4638;">Khách chi tiêu cao</h3>
-        ${topCusts.length ? topCusts.map(c=>`
-          <div class="line" style="margin:6px 0;">
+        ${topCusts.length ? topCusts.map((c, idx)=>`
+          <div class="line dash-row-anim" style="--row-delay:${idx * 45}ms;margin:6px 0;">
             <span title="${esc(c.name)} (${c.orders} đơn)"><b style="display:inline;">${esc(c.name)}</b> <span class="muted small">(${c.orders} đơn)</span></span>
-            <span><b>${money(c.total)}</b>${c.debt>0?` <span class="st-debt small">(nợ ${money(c.debt)})</span>`:''}</span>
+            <span><b>${slotTextHtml('top_c_' + idx, money(c.total))}</b>${c.debt>0?` <span class="st-debt small">(nợ ${money(c.debt)})</span>`:''}</span>
           </div>
         `).join('') : '<p class="muted small">Chưa có khách mua trong kỳ.</p>'}
       </div>
@@ -2502,13 +2615,14 @@ function dashboard(){
       <div class="box">
         <h2>Cảnh báo Kho & Lịch chờ</h2>
         <h3 style="margin-bottom:8px;color:#c24c50;">Sản phẩm tồn thấp (${lowProducts.length})</h3>
-        ${lowProducts.slice(0,5).map(x=>`<div class="line" style="margin:5px 0;"><span>${esc(x.name)}</span><b class="bad">Còn ${x.stock} ${esc(x.unit)}</b></div>`).join('')||'<p class="muted small">Kho hàng đang ổn định.</p>'}
+        ${lowProducts.slice(0,5).map((x, idx)=>`<div class="line dash-row-anim" style="--row-delay:${idx * 45}ms;margin:5px 0;"><span>${esc(x.name)}</span><b class="bad">Còn ${x.stock} ${esc(x.unit)}</b></div>`).join('')||'<p class="muted small">Kho hàng đang ổn định.</p>'}
         <h3 style="margin:14px 0 8px;color:#8f654c;">Gói liệu trình chờ sắp lịch (${waitPkgs.length})</h3>
-        ${waitPkgs.slice(0,5).map(p=>`<div class="line" style="margin:5px 0;font-size:12.5px;"><span><b>${esc(p.customerName)}</b> — ${esc(p.itemName)}</span><span class="tag" style="font-weight:700;">Còn ${p.remaining}/${p.total}</span></div>`).join('')||'<p class="muted small">Không có gói nào chờ sắp lịch.</p>'}
+        ${waitPkgs.slice(0,5).map((p, idx)=>`<div class="line dash-row-anim" style="--row-delay:${idx * 45}ms;margin:5px 0;font-size:12.5px;"><span><b>${esc(p.customerName)}</b> — ${esc(p.itemName)}</span><span class="tag" style="font-weight:700;">Còn ${p.remaining}/${p.total}</span></div>`).join('')||'<p class="muted small">Không có gói nào chờ sắp lịch.</p>'}
       </div>
     </div>
   `;
   {const host=$('#dashboardHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050)host.insertAdjacentHTML('beforeend',dashboardTools);}}
+  runDashSlotAnims();
 }
 
 function toggleGroup(groupName) {
@@ -5954,6 +6068,7 @@ function clearSaleCustomer(){
 }
 
 function deleteSale(sid){
+  if(!user || !['owner','manager'].includes(user.role)) return alert('Chỉ Chủ cơ sở / Quản lý mới có quyền xóa hóa đơn.');
   const s = db.sales.find(x => x.id === Number(sid));
   if(!s) return;
   if(!confirm(`Bạn chắc chắn muốn xóa hóa đơn ${saleCode(s)} của khách "${s.customer}"?\n(Tồn kho sản phẩm sẽ được hoàn trả lại kho.)`)) return;
@@ -6283,7 +6398,7 @@ function sales(){
           <td><b>${money(s.total)}</b></td><td>${money(s.paid||0)}</td>
           <td class="${Number(s.debt||0)>0?'st-debt':'muted'}">${money(s.debt||0)}</td>
           <td class="${saleStatusClass(s)}">${saleStatusLabel(s)}</td>
-          <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">In phiếu</button>${user && ['owner','manager'].includes(user.role) ? ` <button class="secondary" style="border:1px solid var(--gold);color:var(--gold-ink);" onclick="editSaleDateModal(${s.id})">Sửa ngày</button>` : ''} <button class="danger" onclick="deleteSale(${s.id})">Xóa</button></td>
+          <td style="white-space:nowrap;"><button class="secondary" onclick="printInvoice(${s.id})">In phiếu</button>${user && ['owner','manager'].includes(user.role) ? ` <button class="secondary" style="border:1px solid var(--gold);color:var(--gold-ink);" onclick="editSaleDateModal(${s.id})">Sửa ngày</button> <button class="danger" onclick="deleteSale(${s.id})">Xóa</button>` : ''}</td>
         </tr>`), 'sales-table');
       })()}
     </div>`;
@@ -7094,6 +7209,7 @@ function gbStatusOf(g){
 }
 
 function deleteGiftBoxSale(gbid){
+  if(!user || !['owner','manager'].includes(user.role)) return alert('Chỉ Chủ cơ sở / Quản lý mới có quyền xóa hóa đơn.');
   const gb = (db.giftBoxSales || []).find(x => Number(x.id) === Number(gbid));
   if(!gb) return;
   const isCons = gbStatusOf(gb) === 'consulting' && gb.stockDeducted !== true;
@@ -7721,21 +7837,22 @@ function giftBoxPage(){
             : st === 'confirmed'
             ? '<span class="tag" style="background:#FFF3DC;color:#9A6312;">Đã chốt</span>'
             : '<span class="tag" style="background:#E5F3EC;color:#1F6F58;">Đã đóng &amp; Gửi hàng</span>';
+          const canDelGb = user && ['owner','manager'].includes(user.role);
           let actBtns = '';
           if(st === 'consulting'){
             actBtns = `
               <button type="button" class="secondary" onclick="openGiftBoxTempQuoteModal(${g.id})">Phiếu tạm</button>
-              <button type="button" onclick="confirmGiftBoxOrder(${g.id})">Chốt đơn</button>
-              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+              <button type="button" onclick="confirmGiftBoxOrder(${g.id})">Chốt đơn</button>${canDelGb ? `
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>` : ''}`;
           } else if(st === 'confirmed'){
             actBtns = `
               <button type="button" style="background:var(--green);" onclick="markGiftBoxShipped(${g.id})">Đóng &amp; Gửi hàng</button>
-              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>
-              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>${canDelGb ? `
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>` : ''}`;
           } else {
             actBtns = `
-              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>
-              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>`;
+              <button type="button" class="secondary" onclick="printGiftBoxInvoice(${g.id})">In hóa đơn</button>${canDelGb ? `
+              <button type="button" class="danger" onclick="deleteGiftBoxSale(${g.id})">Xóa</button>` : ''}`;
           }
           return `<tr>
             <td><b>${esc(g.code)}</b></td>
