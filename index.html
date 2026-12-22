@@ -1105,9 +1105,10 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
   }
 }
 
-/* === Mobile Redesign Pack (iPhone 14 Pro / <=768px) === */
+/* === Mobile Redesign Pack v2 (True Cards + Board-Scale Calendar Zoom) === */
+.cal-mobile-filter-toggle{display:none}
 @media(max-width:768px){
-  /* Fix shell & safe-area spacing without zoom:0.6 */
+  /* Shell & safe-area spacing (zoom:1) */
   .main{
     top:calc(48px + env(safe-area-inset-top)) !important;
     bottom:calc(62px + env(safe-area-inset-bottom)) !important;
@@ -1118,9 +1119,14 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
     padding:env(safe-area-inset-top) 14px 0 !important;
   }
   .top h1{font-size:16px !important;font-weight:700 !important}
-  #content{
-    padding-bottom:18px !important;
-    -webkit-overflow-scrolling:touch;
+  #content{padding-bottom:20px !important;-webkit-overflow-scrolling:touch}
+  /* Unlock vertical scrolling on Sản phẩm & Dịch vụ and Thu chi */
+  .shell.catalog-view #content,.shell.finance-view #content{
+    display:block !important;overflow-y:auto !important;overflow-x:hidden !important;
+    -webkit-overflow-scrolling:touch !important;
+  }
+  .catalog-main-box,.catalog-body-wrap{
+    flex:none !important;min-height:auto !important;overflow:visible !important;
   }
   .mobile-bottom-nav{
     height:calc(62px + env(safe-area-inset-bottom)) !important;
@@ -1128,34 +1134,76 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
   }
   .mobile-bottom-nav button{font-size:10.5px !important;min-height:44px !important}
 
-  /* Fix sticky toolbars getting clipped under top header */
+  /* Static unclipped toolbars */
   .customer-tools-panel,.catalog-tools-panel,.dashboard-tools-panel,.calendar-tools-panel{
-    position:static !important;margin:0 0 10px !important;width:100% !important;
+    position:static !important;margin:0 0 8px !important;width:100% !important;
   }
-  .catalog-main-box{display:flex !important;flex-direction:column !important;padding:10px !important;gap:8px}
-  /* Move bottom sub-tab dock to top as clean single-row segmented scroll bar */
+
+  /* Top segmented dock inside Sản phẩm & Dịch vụ */
+  .catalog-main-box{display:flex !important;flex-direction:column !important;padding:10px !important;gap:8px !important}
+  .catalog-dock-wrap{width:100% !important;margin:0 !important}
   .catalog-dock-row{
-    order:-1 !important;width:100% !important;justify-content:flex-start !important;
+    width:100% !important;justify-content:flex-start !important;
     flex-wrap:nowrap !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch;
-    gap:6px !important;padding-bottom:2px;
+    gap:6px !important;padding:2px 0 !important;
   }
   .catalog-bottom-dock,.catalog-warehouse-dock{
-    width:auto !important;flex:0 0 auto !important;padding:4px !important;border-radius:12px !important;gap:4px !important;
+    width:auto !important;flex:0 0 auto !important;padding:3px !important;border-radius:12px !important;gap:3px !important;
   }
   .catalog-dock-btn{
-    flex:0 0 auto !important;white-space:nowrap !important;padding:7px 12px !important;
-    font-size:12.5px !important;min-height:34px !important;border-radius:9px !important;
+    flex:0 0 auto !important;white-space:nowrap !important;padding:6px 11px !important;
+    font-size:12.5px !important;min-height:32px !important;border-radius:9px !important;
   }
 
-  /* Horizontal single-row pill categories (Products, Sales, Gift Box) */
-  .ps-pills-bar{
+  /* Clean 2-row catalog toolbar: full search on row 1, filter + excel on row 2 */
+  .catalog-tools-row{
+    display:flex !important;flex-wrap:wrap !important;gap:6px !important;width:100% !important;
+  }
+  #psSearchInput,.catalog-search{
+    flex:1 1 100% !important;width:100% !important;min-width:0 !important;
+  }
+  #prodPriceFilter{
+    flex:1 1 140px !important;min-width:0 !important;width:auto !important;height:38px !important;font-size:13px !important;
+  }
+  .catalog-actions{display:flex !important;gap:6px !important;flex:0 0 auto !important}
+  .catalog-actions button{min-height:38px !important;padding:6px 10px !important;font-size:12.5px !important}
+
+  /* Single-row horizontal scrollable category pills */
+  .ps-pills-bar,.ps-pills-list{
     display:flex !important;flex-wrap:nowrap !important;overflow-x:auto !important;
-    -webkit-overflow-scrolling:touch;gap:6px !important;padding-bottom:6px !important;
-    max-width:100% !important;
+    -webkit-overflow-scrolling:touch;gap:6px !important;padding-bottom:6px !important;max-width:100% !important;
   }
-  .ps-pills-bar > *{flex:0 0 auto !important;white-space:nowrap !important}
+  .ps-pills-bar > *,.ps-pills-list > *{flex:0 0 auto !important;white-space:nowrap !important}
 
-  /* Compact scannable mobile cards (Customers, Finance, Payroll, Users, Manuals) */
+  /* True 3-line Mobile Cards (Products & Customers) */
+  .m-card-list{display:flex;flex-direction:column;gap:8px;width:100%}
+  .m-card{
+    background:#FFFFFF;border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;box-shadow:0 2px 6px rgba(22,22,21,.04);
+    display:flex;flex-direction:column;gap:6px;width:100%;
+  }
+  .m-card.inactive{opacity:.58;background:#F7F5F2}
+  .m-card-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .m-card-title{font-size:14px;font-weight:700;color:var(--ink);line-height:1.3;flex:1;min-width:0}
+  .m-card-sub{font-size:12px;color:var(--muted);line-height:1.3;margin-top:2px}
+  .m-card-mid{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;
+    font-size:12.5px;color:var(--ink-2);padding-top:2px;
+  }
+  .m-card-price{font-weight:700;color:var(--gold)}
+  .m-card-actions{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding-top:8px;margin-top:2px;border-top:1px dashed var(--line);
+  }
+  .m-card-btn-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .m-card-btn-group button{min-height:32px !important;padding:4px 11px !important;font-size:12.5px !important;border-radius:8px !important}
+  .m-stock-pill{
+    flex:0 0 auto;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;
+  }
+  .m-stock-pill.ok{background:#E3F3EC;color:#1D6D56}
+  .m-stock-pill.low{background:#FCE8E8;color:#A6363A}
+
+  /* Tighter mobile cards for remaining legacy tables (Finance, Payroll, Users, Manuals) */
   .tablewrap.mobile-cards tbody{gap:8px !important}
   .tablewrap.mobile-cards tbody tr{padding:8px 12px !important;border-radius:12px !important}
   .tablewrap.mobile-cards tbody tr td{
@@ -1164,99 +1212,30 @@ table.wh-hist-table tbody tr.wh-total-row td:nth-child(-n+3){background:#FAF5EE;
   .tablewrap.mobile-cards tbody tr td::before{font-size:12px !important;color:var(--muted) !important;font-weight:500 !important}
   .tablewrap.mobile-cards tbody tr td:last-child{padding-top:8px !important;gap:6px !important}
   .tablewrap.mobile-cards tbody tr td:last-child button{min-height:34px !important;padding:5px 11px !important;font-size:12.5px !important}
-  /* Fix centered "19 buổi" in Payroll card */
   .tablewrap.mobile-cards tbody tr td[data-label="Buổi xong"]{justify-content:space-between !important}
-  .tablewrap.mobile-cards tbody tr td[data-label="Buổi xong"] > *{margin-left:0 !important}
 
-  /* Convert Product / Service / Treatment table (.ps-table) into clean mobile cards */
-  .ps-list-wrap{overflow:visible !important;border:0 !important;background:transparent !important;padding:0 !important}
-  table.ps-table,table.ps-table tbody{display:block !important;width:100% !important;min-width:0 !important}
-  table.ps-table thead,table.ps-table .ps-col-head{display:none !important}
-  table.ps-table tbody tr{
-    display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:4px 10px !important;
-    background:#FFFFFF !important;border:1px solid var(--line) !important;border-radius:12px !important;
-    padding:10px 12px !important;margin-bottom:8px !important;box-shadow:0 2px 6px rgba(22,22,21,.04) !important;
-  }
-  table.ps-table tbody tr.ps-group-row{
-    background:#F4ECE2 !important;padding:8px 12px !important;font-weight:700 !important;
-  }
-  table.ps-table tbody tr td{
-    display:inline-flex !important;align-items:center !important;width:auto !important;max-width:100% !important;
-    padding:2px 0 !important;border:0 !important;white-space:normal !important;text-align:left !important;
-    font-size:12.5px !important;min-width:0 !important;
-  }
-  table.ps-table tbody tr td:first-child{font-size:11.5px !important;color:var(--muted) !important;min-width:18px !important}
-  table.ps-table tbody tr td:nth-child(2){flex:1 1 calc(100% - 34px) !important;font-size:14px !important;font-weight:600 !important;color:var(--ink) !important}
-  table.ps-table tbody tr td:last-child{
-    flex:1 1 100% !important;justify-content:flex-start !important;flex-wrap:wrap !important;
-    gap:6px !important;margin-top:6px !important;padding-top:8px !important;border-top:1px dashed var(--line) !important;
-  }
-  table.ps-table tbody tr td:last-child button{min-height:32px !important;padding:4px 10px !important;font-size:12px !important}
-
-  /* Calendar mobile: compact top bar + mini month grid + Agenda list */
-  .calnav{padding:8px 10px !important;margin:4px 0 8px !important;gap:6px !important}
+  /* Calendar mobile: true board-scale zoom over full 7-column desktop grid */
+  .calnav{padding:8px 10px !important;margin:4px 0 6px !important;gap:6px !important}
   .calnav-title{font-size:14px !important}
   .cal-mobile-filter-toggle{
     display:inline-flex !important;align-items:center;gap:5px;
-    padding:6px 12px !important;min-height:34px !important;font-size:12.5px !important;border-radius:10px !important;
+    padding:5px 11px !important;min-height:32px !important;font-size:12.5px !important;border-radius:9px !important;
   }
   .calfilters.mobile-collapsed{display:none !important}
   .calfilters{padding:10px !important;background:#FFFFFF !important;border:1px solid var(--line) !important;border-radius:12px !important;margin-bottom:8px !important}
-  .cal-mobile-mini-wrap{
-    background:#FFFFFF;border:1px solid var(--line);border-radius:14px;padding:10px;
-    box-shadow:0 2px 10px rgba(35,31,29,.04);margin-bottom:12px;
+  .calmonth-wrap{overflow-x:auto !important;overflow-y:visible !important;-webkit-overflow-scrolling:touch}
+  .calmonth{
+    display:grid !important;grid-template-columns:repeat(7,168px) !important;
+    gap:6px !important;min-width:1212px !important;
   }
-  .cal-mobile-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-  .cal-mobile-dow{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
-  .cal-mobile-day{
-    position:relative;min-height:42px;border-radius:10px;border:1px solid transparent;
-    background:transparent;color:var(--ink);padding:4px 2px;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-    font-size:13px;font-weight:600;cursor:pointer;
+  .calmday{min-height:130px !important;height:auto !important;overflow:visible !important;padding:7px !important}
+  .calmday .apt-card,.calmday .apt-card *{
+    white-space:normal !important;word-break:break-word !important;overflow:visible !important;text-overflow:clip !important;
   }
-  .cal-mobile-day.off{color:#C8BEB4;font-weight:400}
-  .cal-mobile-day.today{border-color:rgba(168,123,79,.45);background:#FAF3EA}
-  .cal-mobile-day.selected{background:var(--gold);color:#FFFFFF !important;border-color:var(--gold)}
-  .cal-mobile-dots{display:flex;align-items:center;justify-content:center;gap:2px;min-height:12px}
-  .cal-mobile-dot{width:5px;height:5px;border-radius:99px;background:var(--gold)}
-  .cal-mobile-day.selected .cal-mobile-dot{background:#FFFFFF}
-  .cal-mobile-badge{
-    font-size:9.5px;font-weight:700;line-height:1;padding:1.5px 4.5px;border-radius:99px;
-    background:rgba(168,123,79,.16);color:#6E4B2B;
-  }
-  .cal-mobile-day.selected .cal-mobile-badge{background:rgba(255,255,255,.28);color:#FFFFFF}
-  .cal-mobile-agenda-head{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    margin:4px 2px 8px;
-  }
-  .cal-mobile-agenda-head b{font-size:14px;color:var(--ink)}
-  .cal-mobile-agenda-list{display:flex;flex-direction:column;gap:8px}
-  .cal-mobile-apt{
-    display:flex;align-items:flex-start;gap:10px;background:#FFFFFF;
-    border:1px solid var(--line);border-left:3.5px solid var(--gold);
-    border-radius:12px;padding:10px 12px;cursor:pointer;
-    box-shadow:0 2px 6px rgba(22,22,21,.03);
-  }
-  .cal-mobile-apt.done{border-left-color:var(--green)}
-  .cal-mobile-apt.cancel{border-left-color:#c24c50;opacity:.75}
-  .cal-mobile-apt-time{min-width:46px;font-size:13px;font-weight:700;color:var(--ink);line-height:1.2;text-align:center}
-  .cal-mobile-apt-body{flex:1;min-width:0}
-  .cal-mobile-apt-name{font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:2px}
-  .cal-mobile-apt-svc{font-size:12.5px;color:var(--ink-2);line-height:1.35}
-  .cal-mobile-apt-meta{font-size:11.5px;color:var(--muted);margin-top:3px}
-  .cal-mobile-apt-status{
-    flex:0 0 auto;font-size:11px;font-weight:600;padding:3px 7px;border-radius:99px;
-    background:#FAF0DC;color:#8A5B14;white-space:nowrap;
-  }
-  .cal-mobile-apt-status.done{background:#E3F3EC;color:#1D6D56}
-  .cal-mobile-apt-status.cancel{background:#FCE8E8;color:#A6363A}
 
-  /* Sales & Gift box: slightly taller item picker list on mobile */
-  .picker-list,.sale-picker-list,.gb-picker-list{max-height:280px !important}
-
-  /* Hide desktop-only filter toggle button outside mobile */
+  /* Sales & Gift box: taller item picker list on mobile */
+  .picker-list,.sale-picker-list,.gb-picker-list{max-height:290px !important}
 }
-.cal-mobile-filter-toggle{display:none}
 
 </style>
 </head>
@@ -3276,6 +3255,42 @@ function productTabBody(canEdit){
     </tr>`;
   }).join('') : `<tr><td colspan="${colCount}" class="empty">Không có sản phẩm nào phù hợp.</td></tr>`;
 
+  if(window.innerWidth <= 768){
+    const cardsHtml = items.length ? items.map(({ item: x }) => {
+      const on = x.active !== false;
+      const ep = effectivePrice(x);
+      const priceDisplay = x.price === '?' ? '<span class="bad">?</span>' : (ep > 0 ? money(ep) : '<span class="muted">—</span>');
+      const isLow = Number(x.stock||0) <= Number(x.min||0);
+      const subParts = [x.sku, (x.category||'').trim()].filter(Boolean).map(s=>esc(s)).join(' · ');
+      const metaParts = [];
+      if(showCost && x.cost != null && x.cost !== '') metaParts.push(`Vốn: ${money(x.cost)}`);
+      if(x.origin) metaParts.push(esc(x.origin));
+      return `<div class="m-card ${on?'':'inactive'}" ${canEdit?`ondblclick="editProduct(${x.id})"`:''}>
+        <div class="m-card-row">
+          <div style="min-width:0;flex:1;">
+            <div class="m-card-title">${esc(x.name)}</div>
+            <div class="m-card-sub">${subParts || 'Sản phẩm'}</div>
+          </div>
+          <span class="m-stock-pill ${isLow?'low':'ok'}">${Number(x.stock||0)} ${esc(x.unit||'SP')}</span>
+        </div>
+        <div class="m-card-mid">
+          <span>Giá bán: <span class="m-card-price">${priceDisplay}</span></span>
+          ${metaParts.length ? `<span class="small muted">${metaParts.join(' · ')}</span>` : ''}
+        </div>
+        ${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}
+        <div class="m-card-actions">
+          <div class="m-card-btn-group">
+            <button type="button" class="secondary" style="background:#e4f4e9;color:#238267;border-color:#c8e7d3;" onclick="importProductStock(${x.id})">${canEdit?'Nhập':'Đề xuất'}</button>
+            ${canEdit ? `<button type="button" class="secondary" onclick="editProduct(${x.id})">Sửa</button>` : ''}
+            ${canEdit ? `<button type="button" class="danger" onclick="deleteProduct(${x.id})">Xóa</button>` : ''}
+          </div>
+          ${canEdit ? psActiveToggleHtml(on, `toggleProductActive(${x.id})`) : ''}
+        </div>
+      </div>`;
+    }).join('') : `<div class="m-card" style="text-align:center;color:var(--muted);padding:20px;">Không có sản phẩm nào phù hợp.</div>`;
+    return psPillsBarHtml(groups, 'prod', canEdit) + `<div class="m-card-list">${cardsHtml}</div>`;
+  }
+
   return psPillsBarHtml(groups, 'prod', canEdit) + `
     <div class="ps-list-wrap tablewrap ${psGroupFilter==='all'?'ps-first-active':''}">
       <table class="ps-table">
@@ -3352,6 +3367,37 @@ function serviceTabBody(canEdit){
     </tr>`;
   }).join('') : `<tr><td colspan="${colCount}" class="empty">Không có dịch vụ nào phù hợp.</td></tr>`;
 
+  if(window.innerWidth <= 768){
+    const cardsHtml = items.length ? items.map(({ item: x }) => {
+      const on = x.active !== false;
+      const cCost = Number(x.consumableCost ?? x.cost ?? 0);
+      const disc = Number(x.discount||0);
+      const comm = Number(x.commissionPerSession||0);
+      const meta = [];
+      if(disc > 0) meta.push(`Giảm: ${money(disc)}`);
+      if(showComm && cCost > 0) meta.push(`Tiêu hao: ${money(cCost)}`);
+      if(showComm && comm > 0) meta.push(`HH: ${money(comm)}`);
+      return `<div class="m-card ${on?'':'inactive'}" ${canEdit?`ondblclick="editService(${x.id})"`:''}>
+        <div class="m-card-row">
+          <div style="min-width:0;flex:1;">
+            <div class="m-card-title">${esc(x.name)}</div>
+            <div class="m-card-sub">${esc(x.group || 'Dịch vụ')}</div>
+          </div>
+          <span class="m-card-price" style="white-space:nowrap;font-size:13.5px;">${money(priceAfterDiscount(x))}</span>
+        </div>
+        ${meta.length ? `<div class="m-card-mid"><span class="small muted">${meta.join(' · ')}</span></div>` : ''}
+        ${canEdit ? `<div class="m-card-actions">
+          <div class="m-card-btn-group">
+            <button type="button" class="secondary" onclick="editService(${x.id})">Sửa</button>
+            <button type="button" class="danger" onclick="deleteService(${x.id})">Xóa</button>
+          </div>
+          ${psActiveToggleHtml(on, `toggleServiceActive(${x.id})`)}
+        </div>` : ''}
+      </div>`;
+    }).join('') : `<div class="m-card" style="text-align:center;color:var(--muted);padding:20px;">Không có dịch vụ nào phù hợp.</div>`;
+    return psPillsBarHtml(groups, 'svc', canEdit) + `<div class="m-card-list">${cardsHtml}</div>`;
+  }
+
   return psPillsBarHtml(groups, 'svc', canEdit) + `
     <div class="ps-list-wrap tablewrap ${psGroupFilter==='all'?'ps-first-active':''}">
       <table class="ps-table">
@@ -3422,6 +3468,41 @@ function treatmentTabBody(canEdit){
       </td>` : ''}
     </tr>`;
   }).join('') : `<tr><td colspan="${colCount}" class="empty">Không có liệu trình nào phù hợp.</td></tr>`;
+
+  if(window.innerWidth <= 768){
+    const cardsHtml = items.length ? items.map(({ item: x }) => {
+      const on = x.active !== false;
+      const cCost = Number(x.consumableCost ?? x.cost ?? 0);
+      const disc = Number(x.discount||0);
+      const comm = Number(x.commissionPerSession||0);
+      const sesBadge = x.sessions==null ? 'Không GH' : `${x.sessions} buổi`;
+      const meta = [];
+      if(disc > 0) meta.push(`Giảm: ${money(disc)}`);
+      if(showComm && cCost > 0) meta.push(`Tiêu hao: ${money(cCost)}`);
+      if(showComm && comm > 0) meta.push(`HH: ${money(comm)}/buổi`);
+      return `<div class="m-card ${on?'':'inactive'}" ${canEdit?`ondblclick="editTreatment(${x.id})"`:''}>
+        <div class="m-card-row">
+          <div style="min-width:0;flex:1;">
+            <div class="m-card-title">${esc(x.name)}</div>
+            <div class="m-card-sub">${esc(x.group || 'Liệu trình')}</div>
+          </div>
+          <span class="m-stock-pill ok">${sesBadge}</span>
+        </div>
+        <div class="m-card-mid">
+          <span>Giá bán: <span class="m-card-price">${money(priceAfterDiscount(x))}</span></span>
+          ${meta.length ? `<span class="small muted">${meta.join(' · ')}</span>` : ''}
+        </div>
+        ${canEdit ? `<div class="m-card-actions">
+          <div class="m-card-btn-group">
+            <button type="button" class="secondary" onclick="editTreatment(${x.id})">Sửa</button>
+            <button type="button" class="danger" onclick="deleteTreatment(${x.id})">Xóa</button>
+          </div>
+          ${psActiveToggleHtml(on, `toggleTreatmentActive(${x.id})`)}
+        </div>` : ''}
+      </div>`;
+    }).join('') : `<div class="m-card" style="text-align:center;color:var(--muted);padding:20px;">Không có liệu trình nào phù hợp.</div>`;
+    return psPillsBarHtml(groups, 'tr', canEdit) + `<div class="m-card-list">${cardsHtml}</div>`;
+  }
 
   return psPillsBarHtml(groups, 'tr', canEdit) + `
     <div class="ps-list-wrap tablewrap ${psGroupFilter==='all'?'ps-first-active':''}">
@@ -4517,12 +4598,14 @@ function productsAndServicesPage(){
       </div>
     </div>
   </div>`;
+  const _isMobPs = window.innerWidth<=768;
   $('#content').innerHTML = `
     <div class="box catalog-main-box ps-plain-shell">
+      ${_isMobPs?prodTabsBar():''}
       ${window.innerWidth<=1050?catalogToolsHtml:''}
       <div class="catalog-body-wrap">${body}</div>
     </div>
-    ${prodTabsBar()}`;
+    ${_isMobPs?'':prodTabsBar()}`;
   {const host=$('#catalogHeaderTools');if(host){host.replaceChildren();if(window.innerWidth>1050 && catalogToolsHtml)host.insertAdjacentHTML('beforeend',catalogToolsHtml);}}
   if(window._keepWhSearch){ window._keepWhSearch=false; const el=$('#whSearchInp'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }
   if(window._keepWhRecSearch){ window._keepWhRecSearch=false; const el=$('#whRecSearchInp'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }
@@ -4860,7 +4943,41 @@ function customers(){
           </div>
         </div>
       </div>
-      ${table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows).replace('class="tablewrap mobile-cards"','class="tablewrap mobile-cards customer-table-wrap"')}`;
+      ${window.innerWidth <= 768 ? `<div class="m-card-list">${filteredList.length ? filteredList.map(x => {
+        const visits = db.sales.filter(s => s.customer && s.customer.toLowerCase().trim() === x.name.toLowerCase().trim()).length;
+        const debt = customerDebt(x.name);
+        const prepaid = Number(x.prepaidBalance||0);
+        const code = esc(x.code||('KH-'+String(x.id).padStart(5,'0')));
+        const genderTag = x.gender ? `<span class="tag" style="background:${x.gender==='Nữ'?'#fde9f4':'#e6f0ff'};color:${x.gender==='Nữ'?'#9b2c68':'#19407a'};font-size:11px;padding:2px 8px;">${esc(x.gender)}</span>` : '';
+        const visitTag = visits > 0
+          ? `<span class="tag" style="background:#e4f4e9;color:#238267;font-weight:700;font-size:11px;padding:2px 7px;">${visits} lần ghé</span>`
+          : `<span class="tag" style="background:#f3f1ee;color:#888;font-size:11px;padding:2px 7px;">0 lần</span>`;
+        return `<div class="m-card" onclick="editCustomer(${x.id})">
+          <div class="m-card-row" style="align-items:center;">
+            <div style="min-width:0;flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="m-card-title" style="flex:0 1 auto;">${esc(x.name)}</span>
+              <span class="small muted">${code}</span>
+            </div>
+            ${genderTag}
+          </div>
+          <div class="m-card-mid">
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <b>${esc(x.phone||'—')}</b>
+              ${visitTag}
+            </span>
+            <span class="${debt>0?'st-debt':'muted'}" style="font-weight:${debt>0?'700':'500'};">
+              ${debt>0 ? `Nợ: ${money(debt)}` : (prepaid>0 ? `Thẻ: ${money(prepaid)}` : 'Không nợ')}
+            </span>
+          </div>
+          <div class="m-card-actions" onclick="event.stopPropagation()">
+            <div class="m-card-btn-group" style="width:100%;justify-content:flex-start;">
+              <button type="button" class="secondary" onclick="editCustomer(${x.id})">Sửa</button>
+              <button type="button" style="background:var(--gold-soft);color:#7C5838;border:1px solid #DFCEBC;" onclick="openPrepaidTopupModal(${x.id})">Nạp tiền</button>
+              ${['owner','manager'].includes(user.role)?`<button type="button" class="danger" style="margin-left:auto;" onclick="deleteCustomer(${x.id})">Xóa</button>`:''}
+            </div>
+          </div>
+        </div>`;
+      }).join('') : '<div class="m-card" style="text-align:center;color:var(--muted);padding:20px;">Không tìm thấy khách hàng.</div>'}</div>` : table(['Mã KH','Họ tên','Giới tính','Điện thoại','NS sinh','Còn nợ','Thẻ trả trước','Lần ghé / Mua hàng','Thao tác'], rows).replace('class="tablewrap mobile-cards"','class="tablewrap mobile-cards customer-table-wrap"')}`;
 
   const customerTools = $('#content #customerToolsPanel');
   const customerToolsHost = $('#customerHeaderTools');
@@ -9036,11 +9153,6 @@ function calDayShift(n){
   calendarPage();
 }
 
-function calMobilePickDay(dt){
-  window._calMobileSelDay = dt;
-  calDay = dt;
-  calendarPage();
-}
 function calMonthView(){
   const now=new Date(); now.setHours(12,0,0,0);
   const todayStr=isoLocal(now);
@@ -9048,47 +9160,6 @@ function calMonthView(){
   const y=base.getFullYear(), m=base.getMonth();
   const startOffset=(new Date(y,m,1).getDay()+6)%7;
   const daysIn=new Date(y,m+1,0).getDate();
-
-  if(window.innerWidth <= 768){
-    if(!window._calMobileSelDay || !window._calMobileSelDay.startsWith(`${y}-${String(m+1).padStart(2,'0')}-`)){
-      window._calMobileSelDay = todayStr.startsWith(`${y}-${String(m+1).padStart(2,'0')}-`) ? todayStr : `${y}-${String(m+1).padStart(2,'0')}-01`;
-    }
-    const selDay = window._calMobileSelDay;
-    let mCells = ['T2','T3','T4','T5','T6','T7','CN'].map(l=>`<div class="cal-mobile-dow">${l}</div>`).join('');
-    for(let i=0;i<startOffset;i++){
-      const pd=new Date(y,m,i-startOffset+1);
-      mCells += `<div class="cal-mobile-day off"><span>${pd.getDate()}</span></div>`;
-    }
-    for(let d=1;d<=daysIn;d++){
-      const dt=isoLocal(new Date(y,m,d));
-      const cnt=db.appointments.filter(a=>a.date===dt && calPassFilter(a)).length;
-      const indicator = cnt === 0 ? '' : cnt <= 3
-        ? `<span class="cal-mobile-dots">${'<span class="cal-mobile-dot"></span>'.repeat(cnt)}</span>`
-        : `<span class="cal-mobile-badge">${cnt}</span>`;
-      mCells += `<button type="button" class="cal-mobile-day${dt===todayStr?' today':''}${dt===selDay?' selected':''}" onclick="calMobilePickDay('${dt}')"><span>${d}</span>${indicator}</button>`;
-    }
-    const selItems = db.appointments
-      .filter(a=>a.date===selDay && calPassFilter(a))
-      .sort((a,b)=>String(a.time||'08:00').localeCompare(String(b.time||'08:00')));
-    const agendaHtml = selItems.length ? selItems.map(a => {
-      const stCls = a.status==='done' ? 'done' : a.status==='cancel' ? 'cancel' : '';
-      const stLbl = a.status==='done' ? 'Đã xong' : a.status==='cancel' ? 'Đã hủy' : 'Đang chờ';
-      const sesLbl = a.isBookingOnly ? ' · Đặt hẹn' : ` · Buổi ${a.session||1}/${a.total||1}`;
-      return `<div class="cal-mobile-apt ${stCls}" onclick="calEdit(${a.id})">
-        <div class="cal-mobile-apt-time">${esc(fmtTimeVN(a.time||'08:00'))}</div>
-        <div class="cal-mobile-apt-body">
-          <div class="cal-mobile-apt-name">${esc(calPersonName(a)||'Khách lẻ')}</div>
-          <div class="cal-mobile-apt-svc">${esc(a.service||a.note||'Chăm sóc da')}</div>
-          <div class="cal-mobile-apt-meta">${esc(a.staff||'Chưa phân công')}${sesLbl}</div>
-        </div>
-        <span class="cal-mobile-apt-status ${stCls}">${stLbl}</span>
-      </div>`;
-    }).join('') : `<p class="muted small" style="text-align:center;padding:18px 10px;background:#fff;border:1px dashed var(--line);border-radius:12px;">Không có lịch hẹn ngày ${fmtDateVN(selDay)}.</p>`;
-    return `<div class="cal-mobile-mini-wrap"><div class="cal-mobile-grid">${mCells}</div></div>
-      <div class="cal-mobile-agenda-head"><b>Lịch ngày ${fmtDateVN(selDay).slice(0,5)} (${selItems.length} hẹn)</b><button type="button" class="secondary" style="min-height:30px;padding:4px 10px;font-size:12px;" onclick="calNew('${selDay}','08:00')">+ Thêm</button></div>
-      <div class="cal-mobile-agenda-list">${agendaHtml}</div>`;
-  }
-
   let cells='';
 
   for(let i=0;i<startOffset;i++){
